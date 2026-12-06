@@ -1,0 +1,4 @@
+- [ ] Create the mobile-first Preference Card experience and synthetic sample dataset.
+- [ ] Implement grounded AI extraction, complaint routing, editable local cards, and safe matching.
+- [ ] Add the AI evaluation area with real test runs and calculated metrics.
+- [ ] Verify primary customer journeys, mobile layout, accessibility, and relevant tests.
