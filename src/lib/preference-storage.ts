@@ -3,9 +3,53 @@ import {
   SERVICE_CATEGORIES,
   type PreferenceCard,
   type PreferenceItem,
+  type PreferredProfessional,
 } from "@/data/sample";
 
-const STORAGE_KEY = "preference-card:sample-v1";
+// The key is unchanged from the first version so that existing saved cards are found.
+export const STORAGE_KEY = "preference-card:sample-v1";
+export const CORRUPTED_BACKUP_KEY_PREFIX = "preference-card:corrupted-backup:";
+export const STORAGE_FORMAT_VERSION = 2;
+
+/**
+ * Storage formats:
+ * - Version 1 (legacy): a bare array of cards with top-level `professionalId` and
+ *   `professionalName`. Read and migrated in memory; never written again.
+ * - Version 2 (current): `{ version: 2, cards }`, where each card has an optional
+ *   `preferredProfessional`.
+ */
+interface StoredEnvelope {
+  version: typeof STORAGE_FORMAT_VERSION;
+  cards: PreferenceCard[];
+}
+
+export type StorageCorruptionReason = "invalid_json" | "invalid_shape" | "unsupported_version";
+
+export type ParsedStorage =
+  | { ok: true; cards: PreferenceCard[]; migrated: boolean }
+  | { ok: false; reason: StorageCorruptionReason };
+
+export type StorageLoadResult =
+  | {
+      status: "ready";
+      cards: PreferenceCard[];
+      /** stored: current format · migrated: legacy format read without rewriting ·
+       * initialised_sample: first visit, sample cards written. */
+      origin: "stored" | "migrated" | "initialised_sample";
+    }
+  | { status: "unavailable"; cards: []; reason: "no_browser" | "storage_error" }
+  | { status: "corrupted"; cards: []; reason: StorageCorruptionReason };
+
+export type StorageSaveResult =
+  | { ok: true }
+  | {
+      ok: false;
+      reason: "no_browser" | "invalid_cards" | "corrupted_storage" | "write_failed";
+    };
+
+export type StorageResetResult =
+  | { ok: true; backupKey: string | null }
+  | { ok: false; reason: "no_browser" | "backup_failed" | "write_failed" };
 
 function cloneInitialCards(): PreferenceCard[] {
   return INITIAL_PREFERENCE_CARDS.map((card) => ({
@@ -13,6 +57,7 @@ function cloneInitialCards(): PreferenceCard[] {
     preferences: card.preferences.map((preference) => ({ ...preference })),
     timing: card.timing ? { ...card.timing } : null,
     frequency: card.frequency ? { ...card.frequency } : null,
+    preferredProfessional: card.preferredProfessional ? { ...card.preferredProfessional } : null,
   }));
 }
 
@@ -22,16 +67,29 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 function isPreferenceItem(value: unknown): value is PreferenceItem {
   if (!isRecord(value)) return false;
+  const quote = value["quote"];
+  const source = value["source"];
   return (
     typeof value["id"] === "string" &&
     typeof value["label"] === "string" &&
-    typeof value["quote"] === "string" &&
-    (value["source"] === "ai" || value["source"] === "customer")
+    typeof quote === "string" &&
+    (source === "customer" ||
+      // An AI-derived preference must keep the customer's exact words it came from.
+      (source === "ai" && quote.trim().length > 0))
   );
 }
 
-function isPreferenceCard(value: unknown): value is PreferenceCard {
-  if (!isRecord(value)) return false;
+function isPreferredProfessional(value: unknown): value is PreferredProfessional {
+  return (
+    isRecord(value) &&
+    typeof value["id"] === "string" &&
+    value["id"].length > 0 &&
+    typeof value["name"] === "string" &&
+    value["name"].length > 0
+  );
+}
+
+function hasValidCardBody(value: Record<string, unknown>): boolean {
   const category = value["category"];
   const preferences = value["preferences"];
   const timing = value["timing"];
@@ -39,8 +97,6 @@ function isPreferenceCard(value: unknown): value is PreferenceCard {
 
   return (
     typeof value["id"] === "string" &&
-    typeof value["professionalId"] === "string" &&
-    typeof value["professionalName"] === "string" &&
     SERVICE_CATEGORIES.some((supportedCategory) => supportedCategory === category) &&
     Array.isArray(preferences) &&
     preferences.every(isPreferenceItem) &&
@@ -49,43 +105,169 @@ function isPreferenceCard(value: unknown): value is PreferenceCard {
   );
 }
 
-function parseCards(value: unknown): PreferenceCard[] | null {
-  return Array.isArray(value) && value.every(isPreferenceCard) ? value : null;
+export function isPreferenceCard(value: unknown): value is PreferenceCard {
+  if (!isRecord(value) || !hasValidCardBody(value)) return false;
+  const professional = value["preferredProfessional"];
+  return professional === null || isPreferredProfessional(professional);
 }
 
-export function loadPreferenceCards(): PreferenceCard[] {
-  if (typeof window === "undefined") return cloneInitialCards();
+interface LegacyPreferenceCard {
+  id: string;
+  professionalId: string;
+  professionalName: string;
+  category: PreferenceCard["category"];
+  preferences: PreferenceItem[];
+  timing: PreferenceItem | null;
+  frequency: PreferenceItem | null;
+}
 
+function isLegacyPreferenceCard(value: unknown): value is LegacyPreferenceCard {
+  return (
+    isRecord(value) &&
+    hasValidCardBody(value) &&
+    typeof value["professionalId"] === "string" &&
+    typeof value["professionalName"] === "string"
+  );
+}
+
+function migrateLegacyCard(card: LegacyPreferenceCard): PreferenceCard {
+  const preferredProfessional =
+    card.professionalId.length > 0 && card.professionalName.length > 0
+      ? { id: card.professionalId, name: card.professionalName }
+      : null;
+  return {
+    id: card.id,
+    category: card.category,
+    preferences: card.preferences,
+    timing: card.timing,
+    frequency: card.frequency,
+    preferredProfessional,
+  };
+}
+
+/** Parses a stored value without side effects. Any invalid card marks the whole value as corrupted. */
+export function parseStoredCards(raw: string): ParsedStorage {
+  let value: unknown;
   try {
-    const stored = window.localStorage.getItem(STORAGE_KEY);
-    if (stored === null) {
-      const sampleCards = cloneInitialCards();
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(sampleCards));
-      return sampleCards;
+    value = JSON.parse(raw) as unknown;
+  } catch {
+    return { ok: false, reason: "invalid_json" };
+  }
+
+  if (Array.isArray(value)) {
+    return value.every(isLegacyPreferenceCard)
+      ? { ok: true, cards: value.map(migrateLegacyCard), migrated: true }
+      : { ok: false, reason: "invalid_shape" };
+  }
+
+  if (isRecord(value) && typeof value["version"] === "number") {
+    if (value["version"] !== STORAGE_FORMAT_VERSION) {
+      return { ok: false, reason: "unsupported_version" };
     }
-
-    const parsedCards = parseCards(JSON.parse(stored) as unknown);
-    if (parsedCards !== null) return parsedCards;
-  } catch {
-    return cloneInitialCards();
+    const cards = value["cards"];
+    return Array.isArray(cards) && cards.every(isPreferenceCard)
+      ? { ok: true, cards, migrated: false }
+      : { ok: false, reason: "invalid_shape" };
   }
 
-  const sampleCards = cloneInitialCards();
-  try {
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(sampleCards));
-  } catch {
-    return sampleCards;
-  }
-  return sampleCards;
+  return { ok: false, reason: "invalid_shape" };
 }
 
-export function savePreferenceCards(cards: readonly PreferenceCard[]): boolean {
-  if (typeof window === "undefined") return false;
+function serialise(cards: readonly PreferenceCard[]): string {
+  const envelope: StoredEnvelope = { version: STORAGE_FORMAT_VERSION, cards: [...cards] };
+  return JSON.stringify(envelope);
+}
+
+function getStorage(): Storage | null {
+  return typeof window === "undefined" ? null : window.localStorage;
+}
+
+/**
+ * Loads saved cards. Sample cards are written only on a first visit (nothing stored).
+ * Corrupted or unreadable data is reported and left exactly as it is.
+ */
+export function loadPreferenceCards(): StorageLoadResult {
+  const storage = getStorage();
+  if (storage === null) return { status: "unavailable", cards: [], reason: "no_browser" };
+
+  let raw: string | null;
+  try {
+    raw = storage.getItem(STORAGE_KEY);
+  } catch {
+    return { status: "unavailable", cards: [], reason: "storage_error" };
+  }
+
+  if (raw === null) {
+    const sampleCards = cloneInitialCards();
+    try {
+      storage.setItem(STORAGE_KEY, serialise(sampleCards));
+    } catch {
+      return { status: "unavailable", cards: [], reason: "storage_error" };
+    }
+    return { status: "ready", cards: sampleCards, origin: "initialised_sample" };
+  }
+
+  const parsed = parseStoredCards(raw);
+  if (!parsed.ok) return { status: "corrupted", cards: [], reason: parsed.reason };
+  return { status: "ready", cards: parsed.cards, origin: parsed.migrated ? "migrated" : "stored" };
+}
+
+/** Saves cards in the current format. Refuses to overwrite a stored value that is corrupted. */
+export function savePreferenceCards(cards: readonly PreferenceCard[]): StorageSaveResult {
+  const storage = getStorage();
+  if (storage === null) return { ok: false, reason: "no_browser" };
+  if (!cards.every(isPreferenceCard)) return { ok: false, reason: "invalid_cards" };
 
   try {
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(cards));
-    return true;
+    const existing = storage.getItem(STORAGE_KEY);
+    if (existing !== null && !parseStoredCards(existing).ok) {
+      return { ok: false, reason: "corrupted_storage" };
+    }
+    storage.setItem(STORAGE_KEY, serialise(cards));
+    return { ok: true };
   } catch {
-    return false;
+    return { ok: false, reason: "write_failed" };
   }
+}
+
+const MAX_BACKUP_KEY_ATTEMPTS = 100;
+
+/** A backup key that is not already in use, so an earlier backup is never overwritten. */
+function unusedBackupKey(storage: Storage, baseKey: string): string | null {
+  for (let attempt = 1; attempt <= MAX_BACKUP_KEY_ATTEMPTS; attempt += 1) {
+    const key = attempt === 1 ? baseKey : `${baseKey}#${attempt}`;
+    if (storage.getItem(key) === null) return key;
+  }
+  return null;
+}
+
+/**
+ * Explicit recovery, only for a customer-confirmed action: copies the current stored
+ * value to a backup key, then starts an empty list. Nothing is removed if the backup
+ * cannot be written, and sample cards are never used to replace existing data.
+ */
+export function backUpAndResetStorage(now: Date = new Date()): StorageResetResult {
+  const storage = getStorage();
+  if (storage === null) return { ok: false, reason: "no_browser" };
+
+  let backupKey: string | null = null;
+  try {
+    const existing = storage.getItem(STORAGE_KEY);
+    if (existing !== null) {
+      backupKey = unusedBackupKey(storage, `${CORRUPTED_BACKUP_KEY_PREFIX}${now.toISOString()}`);
+      if (backupKey === null) return { ok: false, reason: "backup_failed" };
+      storage.setItem(backupKey, existing);
+      // Confirm the backup holds the original value before anything is reset.
+      if (storage.getItem(backupKey) !== existing) return { ok: false, reason: "backup_failed" };
+    }
+  } catch {
+    return { ok: false, reason: "backup_failed" };
+  }
+
+  try {
+    storage.setItem(STORAGE_KEY, serialise([]));
+  } catch {
+    return { ok: false, reason: "write_failed" };
+  }
+  return { ok: true, backupKey };
 }

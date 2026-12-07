@@ -18,14 +18,23 @@ export interface PreferenceItem {
   source: PreferenceSource;
 }
 
+/**
+ * Optional link to the professional a card was captured with. It records where the
+ * preferences came from only; the preferences themselves never depend on it, and
+ * matching must not read it.
+ */
+export interface PreferredProfessional {
+  id: string;
+  name: string;
+}
+
 export interface PreferenceCard {
   id: string;
-  professionalId: string;
-  professionalName: string;
   category: ServiceCategory;
   preferences: PreferenceItem[];
   timing: PreferenceItem | null;
   frequency: PreferenceItem | null;
+  preferredProfessional: PreferredProfessional | null;
 }
 
 export interface SampleProfessional {
@@ -208,25 +217,47 @@ export const SAMPLE_PROFESSIONALS: SampleProfessional[] = [
 ];
 
 export const PAST_BOOKINGS = [
-  { id: "booking-spa", category: "Spa" as const, service: "Swedish massage", professionalId: "priya", when: "Completed today" },
-  { id: "booking-grooming", category: "Men's grooming" as const, service: "Men's grooming", professionalId: "rahul", when: "3 weeks ago" },
-  { id: "booking-bathroom", category: "Bathroom cleaning" as const, service: "Bathroom cleaning", professionalId: "sunita", when: "1 month ago" },
+  {
+    id: "booking-spa",
+    category: "Spa" as const,
+    service: "Swedish massage",
+    professionalId: "priya",
+    when: "Completed today",
+  },
+  {
+    id: "booking-grooming",
+    category: "Men's grooming" as const,
+    service: "Men's grooming",
+    professionalId: "rahul",
+    when: "3 weeks ago",
+  },
+  {
+    id: "booking-bathroom",
+    category: "Bathroom cleaning" as const,
+    service: "Bathroom cleaning",
+    professionalId: "sunita",
+    when: "1 month ago",
+  },
 ];
 
 export const INITIAL_PREFERENCE_CARDS: PreferenceCard[] = [
   {
     id: "sample-priya-card",
-    professionalId: "priya",
-    professionalName: "Priya",
     category: "Spa",
     preferences: [
       { id: "sample-priya-1", label: "Medium pressure", quote: "medium pressure", source: "ai" },
-      { id: "sample-priya-2", label: "Fragrance-free oil", quote: "fragrance-free oil", source: "ai" },
+      {
+        id: "sample-priya-2",
+        label: "Fragrance-free oil",
+        quote: "fragrance-free oil",
+        source: "ai",
+      },
       { id: "sample-priya-3", label: "Feet first", quote: "feet first", source: "ai" },
       { id: "sample-priya-4", label: "Swedish technique", quote: "Swedish", source: "ai" },
     ],
     timing: null,
     frequency: null,
+    preferredProfessional: { id: "priya", name: "Priya" },
   },
 ];
 
