@@ -28,3 +28,7 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+## Project architecture
+
+- Keep Preference Card interactions in the home route with reusable UI/data helpers; persist prototype cards in browser storage, while all model calls stay inside TanStack Start server functions. This keeps synthetic prototype data local and secrets off the client.

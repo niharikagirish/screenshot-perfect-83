@@ -1,4 +1,4 @@
-- [ ] Create the mobile-first Preference Card experience and synthetic sample dataset.
-- [ ] Implement grounded AI extraction, complaint routing, editable local cards, and safe matching.
-- [ ] Add the AI evaluation area with real test runs and calculated metrics.
-- [ ] Verify primary customer journeys, mobile layout, accessibility, and relevant tests.
+- [ ] Stage 1: add independently tested quote/safety rules and local sample-card persistence.
+- [ ] Stage 2: build the mobile-first entry, capture, review, safety, and professionals screens, then connect grounded AI extraction.
+- [ ] Stage 3: verify editable, reopenable, and deletable local cards plus the core customer journeys and mobile layout.
+- [ ] Keep matching and evaluation deferred until the core MVP works.
