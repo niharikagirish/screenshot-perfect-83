@@ -82,7 +82,7 @@ export const SAMPLE_PROFESSIONALS: SampleProfessional[] = [
     rating: 4.8,
     tags: ["medium pressure", "fragrance-free oil", "feet first", "deep tissue"],
     isPreferred: false,
-    availability: "Saturday 5 December · 10:00 AM",
+    availability: "Saturday 12 December · 10:00 AM",
     availabilityStatus: "available",
   },
   {
@@ -92,7 +92,7 @@ export const SAMPLE_PROFESSIONALS: SampleProfessional[] = [
     rating: 4.7,
     tags: ["medium pressure", "aromatherapy oils", "feet first"],
     isPreferred: false,
-    availability: "Saturday 5 December · 11:30 AM",
+    availability: "Saturday 12 December · 11:30 AM",
     availabilityStatus: "available",
   },
   {
@@ -102,7 +102,7 @@ export const SAMPLE_PROFESSIONALS: SampleProfessional[] = [
     rating: 4.6,
     tags: ["light pressure", "fragrance-free oil"],
     isPreferred: false,
-    availability: "Sunday 6 December · 9:00 AM",
+    availability: "Sunday 13 December · 9:00 AM",
     availabilityStatus: "available",
   },
   {
@@ -112,7 +112,7 @@ export const SAMPLE_PROFESSIONALS: SampleProfessional[] = [
     rating: 4.8,
     tags: ["long layers", "curtain bangs", "heat protectant"],
     isPreferred: false,
-    availability: "Saturday 5 December · 10:30 AM",
+    availability: "Saturday 12 December · 10:30 AM",
     availabilityStatus: "available",
   },
   {
@@ -122,7 +122,7 @@ export const SAMPLE_PROFESSIONALS: SampleProfessional[] = [
     rating: 4.7,
     tags: ["soft curls", "gentle heat", "hair wash first"],
     isPreferred: false,
-    availability: "Sunday 6 December · 12:00 PM",
+    availability: "Sunday 13 December · 12:00 PM",
     availabilityStatus: "available",
   },
   {
@@ -132,7 +132,7 @@ export const SAMPLE_PROFESSIONALS: SampleProfessional[] = [
     rating: 4.8,
     tags: ["skin fade", "beard shaping", "quick service"],
     isPreferred: false,
-    availability: "Saturday 5 December · 11:00 AM",
+    availability: "Saturday 12 December · 11:00 AM",
     availabilityStatus: "available",
   },
   {
@@ -142,7 +142,7 @@ export const SAMPLE_PROFESSIONALS: SampleProfessional[] = [
     rating: 4.6,
     tags: ["low fade", "beard line-up", "detailed finish"],
     isPreferred: false,
-    availability: "Sunday 6 December · 9:30 AM",
+    availability: "Sunday 13 December · 9:30 AM",
     availabilityStatus: "available",
   },
   {
@@ -152,7 +152,7 @@ export const SAMPLE_PROFESSIONALS: SampleProfessional[] = [
     rating: 4.8,
     tags: ["eco products", "no strong smell", "tile-safe products"],
     isPreferred: false,
-    availability: "Saturday 5 December · 9:00 AM",
+    availability: "Saturday 12 December · 9:00 AM",
     availabilityStatus: "available",
   },
   {
@@ -162,7 +162,7 @@ export const SAMPLE_PROFESSIONALS: SampleProfessional[] = [
     rating: 4.6,
     tags: ["detailed grout cleaning", "steam clean", "unscented products"],
     isPreferred: false,
-    availability: "Sunday 6 December · 11:00 AM",
+    availability: "Sunday 13 December · 11:00 AM",
     availabilityStatus: "available",
   },
   {
@@ -172,7 +172,7 @@ export const SAMPLE_PROFESSIONALS: SampleProfessional[] = [
     rating: 4.8,
     tags: ["grease-focused clean", "food-safe products", "inside microwave"],
     isPreferred: false,
-    availability: "Saturday 5 December · 9:30 AM",
+    availability: "Saturday 12 December · 9:30 AM",
     availabilityStatus: "available",
   },
   {
@@ -182,7 +182,7 @@ export const SAMPLE_PROFESSIONALS: SampleProfessional[] = [
     rating: 4.7,
     tags: ["countertops last", "no strong smell", "inside cabinets"],
     isPreferred: false,
-    availability: "Sunday 6 December · 10:00 AM",
+    availability: "Sunday 13 December · 10:00 AM",
     availabilityStatus: "available",
   },
   {
@@ -192,7 +192,7 @@ export const SAMPLE_PROFESSIONALS: SampleProfessional[] = [
     rating: 4.8,
     tags: ["top-to-bottom", "dust first", "eco products"],
     isPreferred: false,
-    availability: "Saturday 5 December · 10:00 AM",
+    availability: "Saturday 12 December · 10:00 AM",
     availabilityStatus: "available",
   },
   {
@@ -202,7 +202,7 @@ export const SAMPLE_PROFESSIONALS: SampleProfessional[] = [
     rating: 4.6,
     tags: ["keep shoes off", "quiet service", "floors last"],
     isPreferred: false,
-    availability: "Sunday 6 December · 9:00 AM",
+    availability: "Sunday 13 December · 9:00 AM",
     availabilityStatus: "available",
   },
 ];

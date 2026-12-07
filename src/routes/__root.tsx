@@ -81,11 +81,19 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: "Lovable App" },
-      { name: "description", content: "Lovable Generated Project" },
+      { title: "Preference Card – Concept Prototype" },
+      {
+        name: "description",
+        content:
+          "Student case-study prototype of an AI-assisted Preference Card for home services. Uses synthetic data only; no real bookings, payments or messages.",
+      },
       { name: "author", content: "Lovable" },
-      { property: "og:title", content: "Lovable App" },
-      { property: "og:description", content: "Lovable Generated Project" },
+      { property: "og:title", content: "Preference Card – Concept Prototype" },
+      {
+        property: "og:description",
+        content:
+          "Student case-study prototype of an AI-assisted Preference Card for home services. Uses synthetic data only; no real bookings, payments or messages.",
+      },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
       { name: "twitter:site", content: "@Lovable" },

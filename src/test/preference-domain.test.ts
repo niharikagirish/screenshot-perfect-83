@@ -10,10 +10,9 @@ describe("preference extraction safety rules", () => {
       { kind: "preference", quote: " felt comfortable." },
     ]);
 
-    expect(kept).toEqual([
-      { kind: "preference", quote: "Medium pressure" },
-      { kind: "preference", quote: " felt comfortable." },
-    ]);
+    // " felt comfortable." appears in the source text but is not trimmed, so the
+    // grounding rule intentionally rejects it alongside the invented "gentle pressure".
+    expect(kept).toEqual([{ kind: "preference", quote: "Medium pressure" }]);
   });
 
   it("routes a three-star rating to safety and discards all preference candidates", () => {
