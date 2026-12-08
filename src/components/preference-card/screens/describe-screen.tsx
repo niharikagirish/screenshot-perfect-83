@@ -8,6 +8,7 @@ import { cn } from "@/lib/utils";
 
 import { useApp } from "../app-context";
 import { findBooking, professionalFor } from "../booking-data";
+import { isFindSimilarCapture } from "../card-actions";
 import { CAPTURE_ISSUE_TEXT, isRetryNotice, noticeText } from "../capture-messages";
 import { CategoryPicker } from "../category-picker";
 import { MessageField } from "../message-field";
@@ -89,7 +90,9 @@ export function DescribeScreen({
         <div>
           <ScreenHeading>
             {professional !== null
-              ? `What did you like about ${professional.name}?`
+              ? isFindSimilarCapture(booking.id, professionalId)
+                ? `What did you like about your experience with ${professional.name}?`
+                : `What did you like about ${professional.name}?`
               : `How do you like your ${booking.service.toLocaleLowerCase()}?`}
           </ScreenHeading>
         </div>

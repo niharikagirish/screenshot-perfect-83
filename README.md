@@ -41,9 +41,9 @@ Home is headed "Preference Card" with "Tell us how you like it done." and a smal
 3. **Sunita (available):** **Book with Sunita** is an optional choice beside Best available; both open the selector directly. No Preference Card is asked for.
 4. **Priya and Rahul (unavailable):** "{name} isn't available right now." with their next available slot, then, in order:
    1. **Check {name}'s next available slot** → the selector with their next slot highlighted; any other slot can be chosen.
-   2. **Find someone like {name}** → "Someone like {name}" (Anita and Meena for Priya; Arjun and Dev for Rahul):
-      - **With a Preference Card** (Rahul's is seeded): straight to the matches (Arjun and Dev for Rahul), each with a genuine "N of M preferences match" count, any preference their profile conflicts with ("Doesn't fit: …"), and their next available slot.
-      - **Without a card** (Priya, at the start of the demo): the existing AI card creation → "Preference Card saved" → **Done** → the matches for the new card.
+   2. **Find someone like {name}** → "Someone like {name}" (Anita and Meena for Priya; Dev and Arjun for Rahul):
+      - **With a Preference Card** (Rahul's is seeded): his three saved preference tiles (Low fade, Beard line-up, Quick service) with a small pencil **Edit card** link to the card, then the matches (Dev 2 of 3, Arjun 1 of 3), each with a genuine "N of M preferences match" count, any preference their profile conflicts with ("Doesn't fit: …"), and their next available slot.
+      - **Without a card** (Priya, at the start of the demo): "What did you like about your experience with Priya?" → the existing AI extraction → "Review your Preference Card" (the extracted tiles) → **Save Preference Card** → "Preference Card saved" → **Done** → the matches for the new card. No matches show before the save.
    3. **Book best available** → the selector, with no card needed.
 
 Professional names appear only for the previous professional and in similar-professional matches.
@@ -103,7 +103,7 @@ Errors are shown inline on the capture screen, under the customer's words, which
 
 ## Storage and its limits
 
-- **Where:** cards live in this browser's `localStorage`, under `preference-card:sample-v1`. They survive a refresh.
+- **Where:** cards live in this browser's `localStorage`, under `preference-card:sample-v2`. They survive a refresh.
 - **Validation:** each item is checked when it is read.
 - **Corruption:** unreadable data is backed up under `preference-card:corrupted-backup:*` before a reset that the customer confirms.
 - **Duplicates:** saving into a service that already has a card adds only new chips, and the same chip text is never shown twice.
@@ -134,12 +134,12 @@ bun run build                                # default build (cloudflare-module 
 
 ### Reset demo
 
-Home has a quiet **Reset demo** control under the three cards. After confirmation it restores the seeded data (Rahul's Men's grooming card; Priya starts with no card), removes created cards, reverts edits, clears unfinished journeys and returns to Home with "The demo was reset." It is never automatic, can be repeated, and leaves only `preference-card:sample-v1` in storage (other `preference-card:` keys, including corruption backups, are removed). Availability is recalculated from the current time.
+Home has a quiet **Reset demo** control under the three cards. After confirmation it restores the seeded data (Rahul's Men's grooming card; Priya starts with no card), removes created cards, reverts edits, clears unfinished journeys and returns to Home with "The demo was reset." It is never automatic, can be repeated, and leaves only `preference-card:sample-v2` in storage (other `preference-card:` keys, including corruption backups, are removed). Availability is recalculated from the current time.
 
 ### Test Entry B with and without a card
 
-- **With a card:** Reset demo, then Book again → Men's grooming ("Preference Card saved") → Find someone like Rahul → Arjun and Dev matched to Rahul's card.
-- **Without a card:** Reset demo, then Book again → Swedish massage ("No Preference Card saved") → Find someone like Priya → describe → Build my card → "Preference Card saved" → Done → Anita and Meena.
+- **With a card:** Reset demo, then Book again → Men's grooming ("Preference Card saved") → Find someone like Rahul → his three tiles with a pencil Edit card link, then Dev and Arjun matched to his card.
+- **Without a card:** Reset demo, then Book again → Swedish massage ("No Preference Card saved") → Find someone like Priya → "What did you like about your experience with Priya?" → Build my card → Review → Save Preference Card → "Preference Card saved" → Done → Anita and Meena.
 - **Choose a time:** Check Priya's next available slot, Book with …, or Choose a time with … → date → time → Continue → "Time selected" (nothing booked).
 - **Automated:** `src/test/journeys.test.tsx` ("Entry B", "Entry C", "Deleting a professional's card", "Reset demo") runs at a fixed moment in Kolkata time. There are no test controls in the customer interface.
 

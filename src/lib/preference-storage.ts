@@ -6,8 +6,14 @@ import {
   type PreferredProfessional,
 } from "@/data/sample";
 
-// The key is unchanged from the first version so that existing saved cards are found.
-export const STORAGE_KEY = "preference-card:sample-v1";
+/**
+ * The key names the demo's data, not only its format. It changed when the starting cards
+ * changed (Priya no longer starts with a card; Rahul does), so a browser that saved the
+ * older demo data starts again from the current data instead of keeping Priya's old card.
+ */
+export const STORAGE_KEY = "preference-card:sample-v2";
+/** Earlier demo data, removed when the current data is first written. */
+export const RETIRED_STORAGE_KEYS = ["preference-card:sample-v1"] as const;
 export const CORRUPTED_BACKUP_KEY_PREFIX = "preference-card:corrupted-backup:";
 export const STORAGE_FORMAT_VERSION = 2;
 
@@ -184,7 +190,8 @@ function getStorage(): Storage | null {
 }
 
 /**
- * Loads saved cards. Sample cards are written only on a first visit (nothing stored).
+ * Loads saved cards. Sample cards are written only on a first visit (nothing stored under
+ * the current key), and any earlier demo data is then removed.
  * Corrupted or unreadable data is reported and left exactly as it is.
  */
 export function loadPreferenceCards(): StorageLoadResult {
@@ -202,6 +209,8 @@ export function loadPreferenceCards(): StorageLoadResult {
     const sampleCards = cloneInitialCards();
     try {
       storage.setItem(STORAGE_KEY, serialise(sampleCards));
+      // Older demo data (for example Priya's former starting card) is not carried over.
+      for (const key of RETIRED_STORAGE_KEYS) storage.removeItem(key);
     } catch {
       return { status: "unavailable", cards: [], reason: "storage_error" };
     }

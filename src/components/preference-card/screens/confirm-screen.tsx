@@ -7,6 +7,9 @@ import { applySavePlan, planSave, reviewStatus, type SavePlan } from "@/lib/card
 import { cn } from "@/lib/utils";
 
 import { useApp } from "../app-context";
+import { findBooking, professionalFor } from "../booking-data";
+import { isFindSimilarCapture } from "../card-actions";
+import { SavedCard } from "../saved-card";
 import { ScreenHeading } from "../screen-heading";
 import { actionClass } from "../styles";
 
@@ -25,6 +28,10 @@ const FAILURE_TEXT: Record<Extract<CommitResult, { status: "failed" }>["reason"]
  * preferences and avoid instructions. No other card changes. Nothing is written until the
  * extraction succeeded; if the browser refuses, the old card stays as it was, no success
  * is shown, and the customer can try again.
+ *
+ * Book again's "Find someone like Priya" (no card yet) is the one exception: the customer
+ * reviews the extracted preferences and saves them with a button, and only then sees the
+ * matching professionals.
  */
 export function ConfirmScreen() {
   const { review, cards, flow, go, journey, setLastSave } = useApp();
@@ -49,6 +56,10 @@ export function ConfirmScreen() {
     [draft, cardList],
   );
 
+  const describing = flow.state.status !== "idle" && flow.state.input.entry === "describe";
+  const reviewFirst = describing && isFindSimilarCapture(journey.bookingId, journey.professionalId);
+  const [confirmed, setConfirmed] = useState(false);
+
   function save() {
     // Saves once: a repeated attempt after success is ignored.
     if (plan === null || draft === null || finished.current) return;
@@ -56,7 +67,6 @@ export function ConfirmScreen() {
     if (result.status === "saved") {
       finished.current = true;
       // Book again and "Your professionals" keep their context, so Done knows where to go.
-      const describing = flow.state.status !== "idle" && flow.state.input.entry === "describe";
       const bookingId = describing ? journey.bookingId : null;
       const professionalId = describing ? journey.professionalId : null;
       setLastSave({ cardId: plan.card.id });
@@ -88,9 +98,10 @@ export function ConfirmScreen() {
     );
   }
 
-  // Save as soon as the plan is ready, once.
+  // Save as soon as the plan is ready (after the review, where there is one), once.
   const attempted = useRef(false);
   useEffect(() => {
+    if (reviewFirst) return;
     if (plan === null || attempted.current) return;
     attempted.current = true;
     save();
@@ -102,6 +113,34 @@ export function ConfirmScreen() {
   }, [problem]);
 
   const storageBlocked = cards.state.status === "unavailable" || cards.state.status === "corrupted";
+
+  if (reviewFirst && !confirmed && problem === null && !storageBlocked && plan !== null) {
+    const booking = findBooking(journey.bookingId);
+    const professional = booking === null ? null : professionalFor(booking);
+    return (
+      <div className="space-y-6">
+        <div>
+          <ScreenHeading>Review your Preference Card</ScreenHeading>
+          <p className="mt-2 text-lg text-muted-foreground">
+            {professional !== null
+              ? `What you liked about ${professional.name}. Save it to find someone similar.`
+              : "Save it to find someone similar."}
+          </p>
+        </div>
+        <SavedCard card={plan.card} />
+        <button
+          type="button"
+          onClick={() => {
+            setConfirmed(true);
+            save();
+          }}
+          className={cn(actionClass.primary, "w-full")}
+        >
+          Save Preference Card
+        </button>
+      </div>
+    );
+  }
 
   if (problem === null && !storageBlocked) {
     return (

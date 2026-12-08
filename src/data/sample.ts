@@ -214,7 +214,7 @@ export const PAST_BOOKINGS = [
 
 /**
  * The demo's starting cards. Rahul has a saved Men's grooming card, so "Find someone like
- * Rahul" goes straight to the matches (Arjun and Dev). Priya has none, so "Find someone like
+ * Rahul" goes straight to the matches (Dev and Arjun). Priya has none, so "Find someone like
  * Priya" creates one first with the AI. Reset demo restores exactly this.
  */
 export const INITIAL_PREFERENCE_CARDS: PreferenceCard[] = [
@@ -222,15 +222,9 @@ export const INITIAL_PREFERENCE_CARDS: PreferenceCard[] = [
     id: "sample-rahul-card",
     category: "Men's grooming",
     preferences: [
-      { id: "sample-rahul-1", label: "Skin fade", quote: "skin fade", source: "ai" },
+      { id: "sample-rahul-1", label: "Low fade", quote: "low fade", source: "ai" },
       { id: "sample-rahul-2", label: "Beard line-up", quote: "beard line-up", source: "ai" },
       { id: "sample-rahul-3", label: "Quick service", quote: "quick service", source: "ai" },
-      {
-        id: "sample-rahul-4",
-        label: "Detailed finish",
-        quote: "detailed finish",
-        source: "ai",
-      },
     ],
     timing: null,
     frequency: null,

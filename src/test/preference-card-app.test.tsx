@@ -74,7 +74,7 @@ describe("Preference Card app", () => {
     fireEvent.click(await screen.findByRole("link", { name: /Rahul · Men's grooming/ }));
     const card = await screen.findByRole("article", { name: "Your men's grooming preferences" });
     const chips = within(card).getByRole("list", { name: "Preferences" });
-    for (const label of ["Skin fade", "Beard line-up", "Quick service", "Detailed finish"]) {
+    for (const label of ["Low fade", "Beard line-up", "Quick service"]) {
       expect(within(chips).getByText(label)).toBeInTheDocument();
     }
     expect(within(card).getByText(/Preferred professional:/)).toHaveTextContent("Rahul");

@@ -308,3 +308,35 @@ describe("Reset demo storage", () => {
     }
   });
 });
+
+describe("Earlier demo data", () => {
+  afterEach(() => window.localStorage.clear());
+
+  it("starts again from the current demo data and removes the old key, so Priya has no card", () => {
+    // What a browser kept from the earlier demo, where Priya started with a Spa card.
+    window.localStorage.setItem(
+      "preference-card:sample-v1",
+      JSON.stringify({
+        version: 2,
+        cards: [
+          {
+            id: "sample-priya-card",
+            category: "Spa",
+            preferences: [
+              { id: "p1", label: "Medium pressure", quote: "medium pressure", source: "ai" },
+            ],
+            timing: null,
+            frequency: null,
+            preferredProfessional: { id: "priya", name: "Priya" },
+          },
+        ],
+      }),
+    );
+    const result = loadPreferenceCards();
+    expect(result.status).toBe("ready");
+    expect(result.cards).toEqual(INITIAL_PREFERENCE_CARDS);
+    expect(result.cards.some((card) => card.preferredProfessional?.id === "priya")).toBe(false);
+    expect(window.localStorage.getItem("preference-card:sample-v1")).toBeNull();
+    expect(Object.keys(window.localStorage)).toEqual([STORAGE_KEY]);
+  });
+});

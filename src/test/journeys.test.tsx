@@ -51,6 +51,9 @@ afterEach(() => {
   vi.useRealTimers();
 });
 const CAPTURE_HEADING = "What did you like about Priya?";
+/** Book again's "Find someone like Priya" without a card asks about the visit. */
+const FIND_SIMILAR_HEADING = "What did you like about your experience with Priya?";
+const REVIEW_HEADING = "Review your Preference Card";
 const SAVED_TEXT = "Preference Card saved";
 const NEEDS_DETAIL =
   "Tell us a little more. What should the next professional do the same way, or avoid?";
@@ -109,6 +112,13 @@ async function rateAndContinue(stars: number) {
 async function toCapture(stars = 5) {
   await rateAndContinue(stars);
   await heading(CAPTURE_HEADING);
+}
+
+/** Book again's find-similar card: review the extracted preferences, then save. */
+async function reviewAndSave() {
+  await heading(REVIEW_HEADING);
+  fireEvent.click(screen.getByRole("button", { name: "Save Preference Card" }));
+  await heading(SAVED_TEXT);
 }
 
 function buildButton() {
@@ -559,9 +569,9 @@ describe("Entry B: book again (service-oriented)", () => {
     await heading("Men's grooming");
     // No card yet: the existing AI card creation, then similar professionals.
     fireEvent.click(screen.getByRole("link", { name: "Find someone like Rahul" }));
-    await heading("What did you like about Rahul?");
+    await heading("What did you like about your experience with Rahul?");
     tapExampleAndBuild("A low fade, a sharp beard line and no hair products.");
-    await heading(SAVED_TEXT);
+    await reviewAndSave();
     fireEvent.click(screen.getByRole("link", { name: "Done" }));
     await heading("Someone like Rahul");
     const rows = within(
@@ -588,36 +598,72 @@ describe("Entry B: book again (service-oriented)", () => {
     ).toBeVisible();
   });
 
-  it("with the demo's saved card, Find someone like Rahul goes straight to Arjun and Dev", async () => {
+  it("with the demo's saved card, Find someone like Rahul shows his three tiles, then Dev and Arjun", async () => {
     renderApp("/?view=book-again&booking=booking-grooming");
     fireEvent.click(await screen.findByRole("link", { name: "Find someone like Rahul" }));
     await heading("Someone like Rahul");
+    expect(screen.queryByRole("textbox")).toBeNull();
+    expect(chipsOf("Your men's grooming preferences")).toEqual([
+      "Low fade",
+      "Beard line-up",
+      "Quick service",
+    ]);
+    const edit = screen.getByRole("link", { name: "Edit card" });
+    expect(edit.querySelector("svg")).not.toBeNull();
     const rows = within(
       screen.getByRole("region", { name: "Matching professionals" }),
     ).getAllByRole("listitem");
     expect(rows).toHaveLength(2);
-    expect(at(rows, 0)).toHaveTextContent("Arjun");
-    expect(at(rows, 0)).toHaveTextContent("2 of 4 preferences match");
-    expect(at(rows, 1)).toHaveTextContent("Dev");
-    expect(at(rows, 1)).toHaveTextContent("2 of 4 preferences match");
+    expect(at(rows, 0)).toHaveTextContent("Dev");
+    expect(at(rows, 0)).toHaveTextContent("2 of 3 preferences match");
+    expect(at(rows, 1)).toHaveTextContent("Arjun");
+    expect(at(rows, 1)).toHaveTextContent("1 of 3 preferences match");
+    expect(storedCards()).toEqual(INITIAL_PREFERENCE_CARDS);
+    fireEvent.click(edit);
+    await heading("Your men's grooming preferences");
+    expect(screen.getByRole("button", { name: "Edit card" })).toBeInTheDocument();
     expect(storedCards()).toEqual(INITIAL_PREFERENCE_CARDS);
   });
 
   it("without a card, Find someone like Priya opens card creation; Anita and Meena only after the save", async () => {
     const router = renderApp("/?view=book-again&booking=booking-spa");
-    fireEvent.click(await screen.findByRole("link", { name: "Find someone like Priya" }));
-    await heading(CAPTURE_HEADING);
+    await heading("Swedish massage");
+    expect(
+      await within(option("Your previous professional", "Priya")).findByText(
+        "No Preference Card saved",
+      ),
+    ).toBeVisible();
+    expect(storedCards().some((card) => card.preferredProfessional?.id === "priya")).toBe(false);
+    fireEvent.click(screen.getByRole("link", { name: "Find someone like Priya" }));
+    await heading(FIND_SIMILAR_HEADING);
+    expect(router.state.location.search).toMatchObject({
+      view: "describe",
+      booking: "booking-spa",
+    });
     expect(screen.queryByText(/Anita|Meena/)).toBeNull();
     expect(storedCards()).toEqual(INITIAL_PREFERENCE_CARDS);
     tapExampleAndBuild();
+    // Review the extracted preferences before anything is saved.
+    await heading(REVIEW_HEADING);
+    const reviewed = chipsOf("Your spa preferences");
+    expect(reviewed.length).toBeGreaterThan(0);
+    expect(storedCards()).toEqual(INITIAL_PREFERENCE_CARDS);
+    expect(screen.queryByText(/Anita|Meena/)).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Save Preference Card" }));
     await heading(SAVED_TEXT);
     expect(screen.queryByText(/Anita|Meena/)).toBeNull();
-    expect(storedCards().some((card) => card.preferredProfessional?.id === "priya")).toBe(true);
+    const priyaCard = storedCards().find((card) => card.preferredProfessional?.id === "priya");
+    expect(priyaCard?.preferences.map((item) => item.label)).toEqual(reviewed);
     fireEvent.click(screen.getByRole("link", { name: "Done" }));
     await heading("Someone like Priya");
     expect(router.state.location.search).toMatchObject({ view: "matches", booking: "booking-spa" });
-    expect(screen.getByText("Anita")).toBeInTheDocument();
-    expect(screen.getByText("Meena")).toBeInTheDocument();
+    const rows = within(
+      screen.getByRole("region", { name: "Matching professionals" }),
+    ).getAllByRole("listitem");
+    expect(rows.map((row) => within(row).getByText(/^(Anita|Meena)$/).textContent)).toEqual([
+      "Anita",
+      "Meena",
+    ]);
   });
 
   it("with Rahul's card, Find someone like Rahul goes straight to the matches", async () => {
@@ -762,10 +808,10 @@ describe("Entry B: book again (service-oriented)", () => {
     emptyStorage();
     renderApp("/?view=book-again&booking=booking-spa");
     fireEvent.click(await screen.findByRole("link", { name: "Find someone like Priya" }));
-    await heading(CAPTURE_HEADING);
+    await heading(FIND_SIMILAR_HEADING);
     expect(screen.queryByText(/preferences match/)).toBeNull();
     tapExampleAndBuild();
-    await heading(SAVED_TEXT);
+    await reviewAndSave();
     const [saved] = storedCards();
     expect(saved?.preferredProfessional).toEqual({ id: "priya", name: "Priya" });
     fireEvent.click(screen.getByRole("link", { name: "Done" }));
@@ -788,9 +834,9 @@ describe("Entry B: book again (service-oriented)", () => {
     emptyStorage();
     renderApp("/?view=book-again&booking=booking-spa");
     fireEvent.click(await screen.findByRole("link", { name: "Find someone like Priya" }));
-    await heading(CAPTURE_HEADING);
+    await heading(FIND_SIMILAR_HEADING);
     writeAndBuild("I prefer light pressure and please avoid scented oils.");
-    await heading(SAVED_TEXT);
+    await reviewAndSave();
     fireEvent.click(screen.getByRole("link", { name: "Done" }));
     await heading("Someone like Priya");
     const rows = within(
@@ -1097,7 +1143,7 @@ describe("Deleting a professional's card", () => {
     expect(storedCards()).toEqual([RAHUL_CARD, SUNITA_CARD]);
     renderAgain("/?view=book-again&booking=booking-spa");
     fireEvent.click(await screen.findByRole("link", { name: "Find someone like Priya" }));
-    await heading(CAPTURE_HEADING);
+    await heading(FIND_SIMILAR_HEADING);
   });
 });
 

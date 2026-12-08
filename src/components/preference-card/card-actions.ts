@@ -55,3 +55,16 @@ export function findSimilarTarget(
     ? { view: "matches", cardId: card.id, bookingId: booking.id, professionalId }
     : { view: "describe", category: booking.category, bookingId: booking.id, professionalId };
 }
+
+/**
+ * Book again's "Find someone like Priya" without a card: a new card about an unavailable
+ * professional, started from the service (no professional chosen in "Your professionals").
+ * Only this journey reviews the extracted preferences before saving.
+ */
+export function isFindSimilarCapture(
+  bookingId: BookingId | null,
+  professionalId: ProfessionalId | null,
+): boolean {
+  const booking = findBooking(bookingId);
+  return professionalId === null && booking !== null && isUnavailable(booking);
+}
