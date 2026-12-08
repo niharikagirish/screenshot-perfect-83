@@ -92,7 +92,14 @@ export const SAMPLE_PROFESSIONALS: SampleProfessional[] = [
     name: "Anita",
     category: "Spa",
     rating: 4.8,
-    tags: ["medium pressure", "fragrance-free oil", "feet first", "deep tissue"],
+    tags: [
+      "medium pressure",
+      "fragrance-free oil",
+      "feet first",
+      "deep tissue",
+      "no scented oils",
+      "no scented products",
+    ],
     isPreferred: false,
   },
   {
@@ -100,7 +107,15 @@ export const SAMPLE_PROFESSIONALS: SampleProfessional[] = [
     name: "Meena",
     category: "Spa",
     rating: 4.7,
-    tags: ["medium pressure", "aromatherapy oils", "feet first"],
+    tags: [
+      "medium pressure",
+      "aromatherapy oils",
+      "feet first",
+      "light pressure",
+      "hot towel",
+      "no scented oils",
+      "no scented products",
+    ],
     isPreferred: false,
   },
   {

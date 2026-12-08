@@ -175,7 +175,7 @@ describe("assessing every professional for the service (Someone like Priya)", ()
     };
     expect(assessment(card)).toEqual([
       { name: "Anita", matched: [], conflicts: [] },
-      { name: "Meena", matched: [], conflicts: ["Avoid aromatherapy oils"] },
+      { name: "Meena", matched: ["Light pressure"], conflicts: ["Avoid aromatherapy oils"] },
     ]);
     // The stricter matcher still never suggests either of them for this card.
     expect(matchProfessionals(card, SAMPLE_PROFESSIONALS)).toEqual([]);

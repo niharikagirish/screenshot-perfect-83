@@ -891,7 +891,7 @@ describe("Entry B: book again (service-oriented)", () => {
     }
   });
 
-  it("shows Anita and Meena even when the new card's words match neither, counting zero honestly", async () => {
+  it("shows Meena 2 of 2 and Anita 1 of 2 for a two-preference Spa card", async () => {
     emptyStorage();
     renderApp("/?view=book-again&booking=booking-spa");
     fireEvent.click(await screen.findByRole("link", { name: "Find someone like Priya" }));
@@ -904,9 +904,28 @@ describe("Entry B: book again (service-oriented)", () => {
       screen.getByRole("region", { name: "Matching professionals" }),
     ).getAllByRole("listitem");
     expect(rows).toHaveLength(2);
-    expect(at(rows, 0)).toHaveTextContent("Anita");
-    expect(at(rows, 1)).toHaveTextContent("Meena");
-    for (const row of rows) expect(row).toHaveTextContent("0 of 2 preferences match");
+    expect(at(rows, 0)).toHaveTextContent("Meena");
+    expect(at(rows, 0)).toHaveTextContent("2 of 2 preferences match");
+    expect(at(rows, 1)).toHaveTextContent("Anita");
+    expect(at(rows, 1)).toHaveTextContent("1 of 2 preferences match");
+  });
+
+  it("shows the same Meena 2 of 2 and Anita 1 of 2 from Your professionals", async () => {
+    emptyStorage();
+    renderApp("/?view=professional&pro=priya");
+    fireEvent.click(await screen.findByRole("link", { name: "Find someone like Priya" }));
+    await heading(CAPTURE_HEADING);
+    writeAndBuild("I prefer light pressure and please avoid scented oils.");
+    await heading(SAVED_TEXT);
+    fireEvent.click(screen.getByRole("link", { name: "Done" }));
+    await heading("Someone like Priya");
+    const rows = within(
+      screen.getByRole("region", { name: "Matching professionals" }),
+    ).getAllByRole("listitem");
+    expect(at(rows, 0)).toHaveTextContent("Meena");
+    expect(at(rows, 0)).toHaveTextContent("2 of 2 preferences match");
+    expect(at(rows, 1)).toHaveTextContent("Anita");
+    expect(at(rows, 1)).toHaveTextContent("1 of 2 preferences match");
   });
 
   it("keeps the next slot the same on every screen", async () => {

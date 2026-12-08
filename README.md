@@ -93,7 +93,7 @@ Errors are shown inline on the capture screen, under the customer's words, which
 
 - a tag that matches a preference counts towards the match;
 - a tag that contradicts a chip (for example tag "aromatherapy oils" against "Avoid aromatherapy oils") is shown as "Doesn't fit: …";
-- "Someone like Priya" shows the other professionals for the service (Anita and Meena), professionals without conflicts first, with honest counts, including "0 of 2" when no words match.
+- "Someone like Priya" shows the other professionals for the service (Anita and Meena), professionals without conflicts first, with honest counts, for example Meena "2 of 2" and Anita "1 of 2" for "I prefer light pressure and please avoid scented oils."
 
 **Limits:**
 
