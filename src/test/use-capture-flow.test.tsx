@@ -89,7 +89,7 @@ describe("useCaptureFlow", () => {
     expect(result.current.state).toMatchObject({ outcome: { kind: "no_preferences" } });
   });
 
-  it("never sends the customer's words for a 1–3 star rating", () => {
+  it("never sends the customer's words for a 1–2 star rating", () => {
     const extract = vi.fn();
     const { result } = renderHook(() => useCaptureFlow(extract));
     act(() => {
@@ -99,7 +99,7 @@ describe("useCaptureFlow", () => {
         category: "Spa",
         bookingId: "booking-spa",
       });
-      result.current.dispatch({ type: "edit", patch: { rating: 3, message: spaMessage } });
+      result.current.dispatch({ type: "edit", patch: { rating: 2, message: spaMessage } });
     });
     act(() => {
       result.current.submit();

@@ -16,7 +16,7 @@ Back to the [README](../README.md).
 
 `runExtraction` in `src/lib/extract-preferences.ts`. Each step can stop the pipeline:
 
-1. **Rating 1–3:** go to safety. The capture screen is never shown, so nothing is sent.
+1. **Rating 1–2:** go to safety. The capture screen is never shown, so nothing is sent.
 2. **Input check** (Zod `extractionRequestSchema`): the message is 1–1000 characters, and the service must be a known one.
 3. **Local complaint rules** (`src/lib/complaint-signals.ts`): rudeness, damage done during the visit, theft, injury, lateness or no-show, overcharging, unsafe behaviour. A match goes to safety **before** the model is called.
 4. **Model call:** without the key, this returns `not_configured` and the gateway is not called.

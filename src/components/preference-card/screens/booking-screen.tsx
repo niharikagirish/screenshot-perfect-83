@@ -25,8 +25,9 @@ function BookingPicker() {
 }
 
 /**
- * Entry A, step 1: rate a synthetic completed booking. A rating of 1–3 goes straight to
- * the safety screen (nothing is read or sent); 4–5 goes straight to "What did you like about …?".
+ * Entry A, step 1: rate a synthetic completed booking. A rating of 1–2 goes straight to
+ * the Sorry screen (nothing is read or sent); 3–5 goes on to the optional Preference Card
+ * invitation, "What did you like about …?".
  */
 export function BookingScreen({ bookingId }: { bookingId: BookingId | null }) {
   const booking = findBooking(bookingId);
@@ -81,7 +82,7 @@ function BookingFeedback({ bookingId }: { bookingId: BookingId }) {
     }
     setIssues([]);
     if (lowRating) {
-      // 1–3 stars: the existing safety route, decided locally; no words are read or sent.
+      // 1–2 stars: the existing safety route, decided locally; no words are read or sent.
       const problems = submit();
       setIssues(problems);
       if (problems.length === 0) go({ view: "result" });

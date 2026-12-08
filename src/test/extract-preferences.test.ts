@@ -80,24 +80,21 @@ describe("runExtraction: input checks", () => {
 });
 
 describe("runExtraction: safety comes before the model", () => {
-  it.each([1, 2, 3])(
-    "routes a %i-star rating to safety without calling the model",
-    async (rating) => {
-      const { deps, callModel } = aiReturning(spaExtraction);
+  it.each([1, 2])("routes a %i-star rating to safety without calling the model", async (rating) => {
+    const { deps, callModel } = aiReturning(spaExtraction);
 
-      expect(
-        await runExtraction({ message: SPA_MESSAGE, rating, categoryHint: "Spa" }, deps),
-      ).toEqual({
-        status: "ok",
-        mode: "ai",
-        decidedBy: "rating",
-        route: "safety",
-        category: "Spa",
-        preferences: [],
-      });
-      expect(callModel).not.toHaveBeenCalled();
-    },
-  );
+    expect(
+      await runExtraction({ message: SPA_MESSAGE, rating, categoryHint: "Spa" }, deps),
+    ).toEqual({
+      status: "ok",
+      mode: "ai",
+      decidedBy: "rating",
+      route: "safety",
+      category: "Spa",
+      preferences: [],
+    });
+    expect(callModel).not.toHaveBeenCalled();
+  });
 
   it.each([5, null])(
     "routes a clear complaint to safety without calling the model (rating %s)",

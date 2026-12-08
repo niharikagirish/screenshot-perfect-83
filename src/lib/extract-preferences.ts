@@ -8,7 +8,7 @@ import {
   type ExtractionResult,
   type ModelCallOutcome,
 } from "@/lib/extraction-contract";
-import { decideCaptureRoute } from "@/lib/preference-domain";
+import { decideCaptureRoute, LOW_RATING_MAX } from "@/lib/preference-domain";
 
 /**
  * Extraction always asks the real model (through `callModel`). There is no demo or
@@ -46,7 +46,7 @@ export async function runExtraction(
 
   // Local safety rules run first: a low rating or a clear complaint signal never
   // reaches the model.
-  if (request.rating !== null && request.rating <= 3) {
+  if (request.rating !== null && request.rating <= LOW_RATING_MAX) {
     return safetyResult(request, mode, "rating");
   }
   if (detectComplaintSignals(request.message).detected) {

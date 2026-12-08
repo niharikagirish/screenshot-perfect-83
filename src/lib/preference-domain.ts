@@ -188,6 +188,12 @@ export function keepGroundedPreferences(
   return grounded;
 }
 
+/**
+ * Ratings at or below this (1–2 stars) go to the Sorry screen and are never sent to the
+ * model. 3–5 stars are invited to make a Preference Card.
+ */
+export const LOW_RATING_MAX = 2;
+
 export function decideCaptureRoute({
   rating,
   isComplaint,
@@ -203,7 +209,7 @@ export function decideCaptureRoute({
   preferences: readonly ExtractedPreference[];
 }): CaptureDecision {
   // Safety first: a low rating or any complaint discards every preference candidate.
-  if ((rating !== null && rating <= 3) || isComplaint) {
+  if ((rating !== null && rating <= LOW_RATING_MAX) || isComplaint) {
     return { route: "safety", preferences: [] };
   }
 

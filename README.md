@@ -21,8 +21,8 @@ Home is headed "Preference Card" with "Tell us how you like it done." and a smal
 ### Entry A: after a recent booking
 
 1. **How was your visit?** Swedish massage, Priya, Tuesday 8 December, five stars, Continue.
-2. **1–3 stars:** safety screen ("Sorry the visit wasn't right." / "We won't save preferences from this visit." / Back to home). No text box, no AI call, nothing saved.
-3. **4–5 stars:** "What did you like about Priya?"
+2. **1–2 stars:** safety screen ("Sorry the visit wasn't right." / "We won't save preferences from this visit." / Back to home). No text box, no AI call, nothing saved.
+3. **3–5 stars:** an optional Preference Card invitation, "What did you like about Priya?" / "Tell us what Priya did well.", with **Not now** to leave without a card.
    - Any free text works. The two example phrases are optional shortcuts that only fill the box. **Typed words and tapped examples go through exactly the same real-AI call**: there is no fixed sample card and no separate path for examples.
    - "Build my card" is grey and disabled until there is text, and it submits once.
 4. **Real AI extraction** on the server, then validation, then the save.
@@ -77,15 +77,15 @@ AI capture (free text → AI → card) and manual editing (Edit card on a saved 
 
 Errors are shown inline on the capture screen, under the customer's words, which are kept:
 
-| Situation                                              | What the customer sees                                                                                               | Saved?            |
-| ------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------- | ----------------- |
-| Gateway unreachable, timeout, rate limit, server error | "We couldn't build your card just now. Your words are still here. Please try again." The button reads **Try again**. | No                |
-| Malformed or invalid AI answer                         | Same message and Try again.                                                                                          | No                |
-| AI not set up (no key) or AI credits exhausted         | "AI isn't available for this app right now, so we couldn't build your card. Nothing was saved."                      | No                |
-| Vague words ("Good experience.")                       | "Tell us a little more. What should the next professional do the same way, or avoid?"                                | No                |
-| Another service                                        | "That sounds like a different service. Tell us about this one."                                                      | No                |
-| Genuine complaint                                      | Safety screen (not an error)                                                                                         | No                |
-| Browser storage refuses the write                      | "Your card wasn't saved" with the reason and **Try again**                                                           | No, until retried |
+| Situation                                              | What the customer sees                                                                                                                                | Saved?            |
+| ------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------- |
+| Gateway unreachable, timeout, rate limit, server error | "We couldn't build your card just now. Your words are still here. Please try again." The button reads **Try again**.                                  | No                |
+| Malformed or invalid AI answer                         | Same message and Try again.                                                                                                                           | No                |
+| AI not set up (no key) or AI credits exhausted         | "AI isn't available for this app right now, so we couldn't build your card. Nothing was saved."                                                       | No                |
+| Vague words ("Good experience.", "nice")               | Entry A: "Tell us a little more." (red, inline). Entry B and C: "Tell us a little more. What should the next professional do the same way, or avoid?" | No                |
+| Another service                                        | "That sounds like a different service. Tell us about this one."                                                                                       | No                |
+| Genuine complaint                                      | Safety screen (not an error)                                                                                                                          | No                |
+| Browser storage refuses the write                      | "Your card wasn't saved" with the reason and **Try again**                                                                                            | No, until retried |
 
 ## Matching rules and limits
 

@@ -55,8 +55,8 @@ const CAPTURE_HEADING = "What did you like about Priya?";
 const FIND_SIMILAR_HEADING = "What did you like about your experience with Priya?";
 const REVIEW_HEADING = "Review your Preference Card";
 const SAVED_TEXT = "Preference Card saved";
-const NEEDS_DETAIL =
-  "Tell us a little more. What should the next professional do the same way, or avoid?";
+/** Entry A's follow-up for words with nothing to save. */
+const NEEDS_DETAIL = "Tell us a little more.";
 const RETRY_TEXT =
   "We couldn't build your card just now. Your words are still here. Please try again.";
 const [SPA_EXAMPLE = "", SPA_AVOID_EXAMPLE = ""] = examplesFor("Spa");
@@ -141,13 +141,13 @@ describe("Entry A: after a recent booking", () => {
   beforeEach(() => window.localStorage.clear());
   afterEach(() => window.localStorage.clear());
 
-  it("shows the service, professional and date, then sends 1–3 stars straight to safety", async () => {
+  it("shows the service, professional and date, then sends 1–2 stars straight to safety", async () => {
     const extract = vi.fn(scriptedExtract);
     renderApp("/?view=booking&booking=booking-spa", extract);
     await heading("How was your visit?");
     expect(screen.getByText("Swedish massage")).toBeInTheDocument();
     expect(screen.getByText("Yesterday, 8 December · with Priya")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("radio", { name: "3 out of 5 stars" }));
+    fireEvent.click(screen.getByRole("radio", { name: "2 out of 5 stars" }));
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
 
     await heading("Sorry the visit wasn't right.");
@@ -171,6 +171,67 @@ describe("Entry A: after a recent booking", () => {
     await rateAndContinue(stars);
     await heading("Sorry the visit wasn't right.");
     expect(extract).not.toHaveBeenCalled();
+  });
+
+  it.each([1, 2])("shows no Preference Card invitation after %i stars", async (stars) => {
+    renderApp("/?view=booking&booking=booking-spa");
+    await rateAndContinue(stars);
+    await heading("Sorry the visit wasn't right.");
+    expect(screen.queryByText(CAPTURE_HEADING)).toBeNull();
+    expect(screen.queryByText("Tell us what Priya did well.")).toBeNull();
+    expect(screen.queryByRole("link", { name: "Not now" })).toBeNull();
+  });
+
+  it.each([3, 4, 5])(
+    "after %i stars, invites an optional card, then extracts, saves and shows it",
+    async (stars) => {
+      emptyStorage();
+      const extract = vi.fn(scriptedExtract);
+      renderApp("/?view=booking&booking=booking-spa", extract);
+      await rateAndContinue(stars);
+      await heading(CAPTURE_HEADING);
+      expect(screen.getByRole("textbox", { name: "Tell us what Priya did well." })).toBeVisible();
+      expect(screen.getByRole("link", { name: "Not now" })).toBeInTheDocument();
+      tapExampleAndBuild();
+      await heading(SAVED_TEXT);
+      expect(extract).toHaveBeenCalledTimes(1);
+      expect(extract.mock.calls[0]?.[0]).toMatchObject({ data: { rating: stars } });
+      expect(chipsOf("Your spa preferences").length).toBeGreaterThan(0);
+      expect(storedCards()).toHaveLength(1);
+    },
+  );
+
+  it("Not now leaves the invitation without a card", async () => {
+    const extract = vi.fn(scriptedExtract);
+    renderApp("/?view=booking&booking=booking-spa", extract);
+    await toCapture(3);
+    fireEvent.click(screen.getByRole("link", { name: "Not now" }));
+    await heading(HOME);
+    expect(extract).not.toHaveBeenCalled();
+    expect(storedCards()).toEqual(INITIAL_PREFERENCE_CARDS);
+  });
+
+  it("asks 'Tell us a little more.' in red for 'nice', never the Sorry screen", async () => {
+    renderApp("/?view=booking&booking=booking-spa");
+    await toCapture(4);
+    writeAndBuild("nice");
+    const message = await screen.findByText(NEEDS_DETAIL);
+    expect(message).toHaveClass("text-destructive");
+    await heading(CAPTURE_HEADING);
+    const box = screen.getByRole("textbox");
+    expect(box).toHaveValue("nice");
+    expect(box).toHaveAttribute("aria-invalid", "true");
+    expect(box).toHaveClass("border-destructive");
+    expect(screen.queryByText("Sorry the visit wasn't right.")).toBeNull();
+    expect(storedCards()).toEqual(INITIAL_PREFERENCE_CARDS);
+  });
+
+  it("still shows the Sorry screen for negative content after 3 stars", async () => {
+    renderApp("/?view=booking&booking=booking-spa");
+    await toCapture(3);
+    writeAndBuild("The professional arrived late and damaged my sofa.");
+    await heading("Sorry the visit wasn't right.");
+    expect(storedCards()).toEqual(INITIAL_PREFERENCE_CARDS);
   });
 
   it("goes rating → capture → saved card, with no Loved step and no preview to confirm", async () => {

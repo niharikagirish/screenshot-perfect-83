@@ -15,8 +15,8 @@ import { aiExtract, renderApp } from "./render-app";
 vi.mock("@/lib/extract-preferences.functions", () => ({ extractPreferences: vi.fn() }));
 
 const SAVED_TEXT = "Preference Card saved";
-const NEEDS_DETAIL =
-  "Tell us a little more. What should the next professional do the same way, or avoid?";
+/** Entry A's follow-up for words with nothing to save. */
+const NEEDS_DETAIL = "Tell us a little more.";
 const RETRY_TEXT =
   "We couldn't build your card just now. Your words are still here. Please try again.";
 
@@ -57,7 +57,7 @@ async function captureWith(words: string, model: (message: string) => unknown, s
   await heading("How was your visit?");
   fireEvent.click(screen.getByRole("radio", { name: `${stars} out of 5 stars` }));
   fireEvent.click(screen.getByRole("button", { name: "Continue" }));
-  if (stars <= 3) return { callModel, extract };
+  if (stars <= 2) return { callModel, extract };
   await heading("What did you like about Priya?");
   fireEvent.change(screen.getByRole("textbox"), { target: { value: words } });
   fireEvent.click(screen.getByRole("button", { name: "Build my card" }));

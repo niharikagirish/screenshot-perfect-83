@@ -1,8 +1,9 @@
+import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 
 import { examplesFor } from "@/data/example-phrases";
-import type { BookingId } from "@/lib/app-navigation";
-import type { CaptureIssue } from "@/lib/preference-flow";
+import { searchForView, type BookingId } from "@/lib/app-navigation";
+import type { CaptureIssue, CaptureNotice } from "@/lib/preference-flow";
 import { cn } from "@/lib/utils";
 
 import { useApp } from "../app-context";
@@ -13,7 +14,17 @@ import { ScreenHeading } from "../screen-heading";
 import { actionClass } from "../styles";
 import { useRatedBooking } from "../use-rated-booking";
 
-/** Entry A, step 2 (after 4–5 stars): the customer's own words about what they liked. */
+/** Entry A's follow-up when the words hold nothing to save (for example "nice"). */
+const NEEDS_MORE_TEXT = "Tell us a little more.";
+
+function entryANoticeText(notice: CaptureNotice): string {
+  return notice.kind === "needs_detail" ? NEEDS_MORE_TEXT : noticeText(notice);
+}
+
+/**
+ * Entry A, step 2 (after 3–5 stars): the optional Preference Card invitation, in the
+ * customer's own words about what they liked. "Not now" leaves without a card.
+ */
 export function WorkedScreen({ bookingId }: { bookingId: BookingId | null }) {
   const { flow, go } = useApp();
   const [issues, setIssues] = useState<CaptureIssue[]>([]);
@@ -55,7 +66,7 @@ export function WorkedScreen({ bookingId }: { bookingId: BookingId | null }) {
           messageIssue !== undefined
             ? CAPTURE_ISSUE_TEXT[messageIssue]
             : notice !== undefined
-              ? noticeText(notice)
+              ? entryANoticeText(notice)
               : null
         }
       />
@@ -67,6 +78,9 @@ export function WorkedScreen({ bookingId }: { bookingId: BookingId | null }) {
       >
         {isRetryNotice(notice) ? "Try again" : "Build my card"}
       </button>
+      <Link to="/" search={searchForView("home")} className={cn(actionClass.quiet, "w-full")}>
+        Not now
+      </Link>
     </form>
   );
 }

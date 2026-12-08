@@ -19,7 +19,19 @@ describe("preference extraction safety rules", () => {
     expect(kept).toEqual([{ kind: "preference", quote: "Medium pressure" }]);
   });
 
-  it("routes a three-star rating to safety and discards all preference candidates", () => {
+  it("routes a two-star rating to safety and discards all preference candidates", () => {
+    const decision = decideCaptureRoute({
+      rating: 2,
+      isComplaint: false,
+      category: "Spa",
+      message: "Medium pressure worked well.",
+      preferences: [{ kind: "preference", quote: "Medium pressure" }],
+    });
+
+    expect(decision).toEqual({ route: "safety", preferences: [] });
+  });
+
+  it("does not send a three-star rating to safety on its own", () => {
     const decision = decideCaptureRoute({
       rating: 3,
       isComplaint: false,
@@ -28,7 +40,7 @@ describe("preference extraction safety rules", () => {
       preferences: [{ kind: "preference", quote: "Medium pressure" }],
     });
 
-    expect(decision).toEqual({ route: "safety", preferences: [] });
+    expect(decision.route).not.toBe("safety");
   });
 
   it("routes any reported complaint to safety instead of creating a preference card", () => {

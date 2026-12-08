@@ -8,6 +8,7 @@ import {
   type ExtractionRequest,
   type ExtractionResult,
 } from "@/lib/extraction-contract";
+import { LOW_RATING_MAX } from "@/lib/preference-domain";
 
 /**
  * The capture flow as a pure, typed state machine: what the customer has typed, whether
@@ -88,8 +89,8 @@ export type FlowAction =
 
 export const INITIAL_FLOW_STATE: FlowState = { status: "idle" };
 
-/** Ratings at or below this go to the safety screen, matching the server rule. */
-export const SAFETY_RATING_THRESHOLD = 3;
+/** Ratings at or below this (1–2 stars) go to the Sorry screen, matching the server rule. */
+export const SAFETY_RATING_THRESHOLD = LOW_RATING_MAX;
 
 export type CaptureIssue =
   | "category_required"

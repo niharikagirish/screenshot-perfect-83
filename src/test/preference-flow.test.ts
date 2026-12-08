@@ -88,7 +88,7 @@ describe("planSubmission", () => {
     });
   });
 
-  it.each([1, 2, 3])(
+  it.each([1, 2])(
     "routes a %i-star recent booking to safety locally, with or without words",
     (rating) => {
       const booking = describeInput({ entry: "recent_booking", rating, bookingId: "b" });
@@ -96,6 +96,14 @@ describe("planSubmission", () => {
       expect(planSubmission({ ...booking, message: "" })).toEqual({ kind: "local_safety" });
     },
   );
+
+  it("sends the rating with a 3-star recent booking", () => {
+    const booking = describeInput({ entry: "recent_booking", rating: 3, bookingId: "b" });
+    expect(planSubmission(booking)).toEqual({
+      kind: "request",
+      request: { message: spaMessage, rating: 3, categoryHint: "Spa" },
+    });
+  });
 
   it("sends the rating with a 4- or 5-star recent booking", () => {
     const booking = describeInput({ entry: "recent_booking", rating: 4, bookingId: "b" });
