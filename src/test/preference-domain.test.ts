@@ -226,3 +226,30 @@ describe("quote grounding: word boundaries and negation context", () => {
     });
   });
 });
+
+describe("avoid quotes", () => {
+  it("is grounded only when the customer negated it in the same clause", async () => {
+    const { isGroundedAvoidQuote } = await import("@/lib/preference-domain");
+    expect(isGroundedAvoidQuote("I don't like strong pressure.", "strong pressure")).toBe(true);
+    expect(isGroundedAvoidQuote("Avoid scented products.", "scented products")).toBe(true);
+    expect(isGroundedAvoidQuote("No hair products, please.", "hair products")).toBe(true);
+    // Asked for, not avoided: never turned into an avoid instruction.
+    expect(isGroundedAvoidQuote("I like strong pressure.", "strong pressure")).toBe(false);
+    // Negation in another clause does not count.
+    expect(isGroundedAvoidQuote("Not too late. Strong pressure is great.", "Strong pressure")).toBe(
+      false,
+    );
+    expect(isGroundedAvoidQuote("Avoid scented products.", "oil")).toBe(false);
+  });
+
+  it("ends a negation at 'and' only when a new instruction follows", async () => {
+    const { isGroundedAvoidQuote, isGroundedQuote } = await import("@/lib/preference-domain");
+    const message =
+      "Please use warm towels, avoid strong fragrances and ask before changing the pressure.";
+    expect(isGroundedAvoidQuote(message, "strong fragrances")).toBe(true);
+    expect(isGroundedQuote(message, "ask before changing the pressure")).toBe(true);
+    // Without a new verb the negation covers the whole list.
+    expect(isGroundedQuote("No oil and perfume, please.", "perfume")).toBe(false);
+    expect(isGroundedAvoidQuote("No oil and perfume, please.", "perfume")).toBe(true);
+  });
+});

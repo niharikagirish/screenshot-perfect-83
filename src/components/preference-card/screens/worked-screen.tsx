@@ -1,0 +1,72 @@
+import { useState } from "react";
+
+import { examplesFor } from "@/data/example-phrases";
+import type { BookingId } from "@/lib/app-navigation";
+import type { CaptureIssue } from "@/lib/preference-flow";
+import { cn } from "@/lib/utils";
+
+import { useApp } from "../app-context";
+import { professionalFor } from "../booking-data";
+import { CAPTURE_ISSUE_TEXT, isRetryNotice, noticeText } from "../capture-messages";
+import { MessageField } from "../message-field";
+import { ScreenHeading } from "../screen-heading";
+import { actionClass } from "../styles";
+import { useRatedBooking } from "../use-rated-booking";
+
+/** Entry A, step 2 (after 4–5 stars): the customer's own words about what they liked. */
+export function WorkedScreen({ bookingId }: { bookingId: BookingId | null }) {
+  const { flow, go } = useApp();
+  const [issues, setIssues] = useState<CaptureIssue[]>([]);
+  const rated = useRatedBooking(bookingId);
+  if (rated === null) return <p className="sr-only">Loading…</p>;
+  const { booking, input, notice } = rated;
+  const professional = professionalFor(booking);
+
+  function handleSubmit(event: React.FormEvent) {
+    event.preventDefault();
+    const problems = flow.submit();
+    setIssues(problems);
+    if (problems.length === 0) go({ view: "result" });
+  }
+
+  const messageIssue = issues.find(
+    (issue) => issue === "message_required" || issue === "message_too_long",
+  );
+
+  return (
+    <form onSubmit={handleSubmit} noValidate className="space-y-6">
+      <ScreenHeading>
+        {professional !== null
+          ? `What did you like about ${professional.name}?`
+          : `What did you like about your ${booking.service.toLocaleLowerCase()}?`}
+      </ScreenHeading>
+      <MessageField
+        label={
+          professional !== null
+            ? `Tell us what ${professional.name} did well.`
+            : "Tell us what went well."
+        }
+        examples={examplesFor(booking.category)}
+        value={input.message}
+        onChange={(message) => {
+          flow.dispatch({ type: "edit", patch: { message } });
+        }}
+        error={
+          messageIssue !== undefined
+            ? CAPTURE_ISSUE_TEXT[messageIssue]
+            : notice !== undefined
+              ? noticeText(notice)
+              : null
+        }
+      />
+      {/* Grey and disabled until there are words; purple as soon as there are. */}
+      <button
+        type="submit"
+        disabled={input.message.trim().length === 0}
+        className={cn(actionClass.primary, "w-full")}
+      >
+        {isRetryNotice(notice) ? "Try again" : "Build my card"}
+      </button>
+    </form>
+  );
+}

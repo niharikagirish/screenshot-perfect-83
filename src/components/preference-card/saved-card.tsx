@@ -12,104 +12,87 @@ function isSampleCard(card: PreferenceCard): boolean {
   return SAMPLE_CARD_IDS.has(card.id);
 }
 
+type Slot = { item: PreferenceItem; kindLabel: string | null };
+
+/** Everything on the card in display order: preferences, then when and how often. */
+function slotsOf(card: PreferenceCard): Slot[] {
+  return [
+    ...card.preferences.map((item) => ({ item, kindLabel: null })),
+    ...(card.timing !== null ? [{ item: card.timing, kindLabel: "When" }] : []),
+    ...(card.frequency !== null ? [{ item: card.frequency, kindLabel: "How often" }] : []),
+  ];
+}
+
 /**
- * One preference with its origin. An AI-derived preference always shows the customer's
- * exact words it came from; a customer-added one says so.
+ * Read-only view of a saved card: compact lavender chips for what to do and the preferred
+ * professional on a separate line. Each chip's source words stay in the saved data for
+ * traceability, but aren't shown, to keep the card simple.
  */
-function PreferenceLine({ item }: { item: PreferenceItem }) {
-  const hasQuote = item.quote.trim().length > 0;
-  return (
-    <>
-      <span className="block font-medium text-foreground">{item.label}</span>
-      {item.source === "ai" || hasQuote ? (
-        <span className="mt-0.5 block text-sm text-muted-foreground">
-          <span className="sr-only">Your words: </span>
-          <q className="italic">{item.quote}</q>
-        </span>
-      ) : (
-        <span className="mt-0.5 block text-sm text-muted-foreground">Added by you</span>
-      )}
-    </>
-  );
-}
-
-function SlotRow({
-  icon: Icon,
-  title,
-  item,
+export function SavedCard({
+  card,
+  labelledBy,
 }: {
-  icon: typeof CalendarClock;
-  title: string;
-  item: PreferenceItem;
+  card: PreferenceCard;
+  /** On a screen whose own heading names the card: omit the card's header and use that. */
+  labelledBy?: string;
 }) {
-  return (
-    <div className="flex gap-3">
-      <Icon aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-muted-foreground" />
-      <div>
-        <p className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
-          {title}
-        </p>
-        <PreferenceLine item={item} />
-      </div>
-    </div>
-  );
-}
-
-/** Read-only view of a saved card. */
-export function SavedCard({ card }: { card: PreferenceCard }) {
-  const headingId = `card-${card.id}-heading`;
+  const headingId = labelledBy ?? `card-${card.id}-heading`;
+  const slots = slotsOf(card);
   const count = card.preferences.length;
 
   return (
     <article aria-labelledby={headingId} className={cn(surfaceClass, "p-5")}>
-      <div className="flex items-start gap-3">
-        <CategoryIcon category={card.category} />
-        <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-            <h2 id={headingId} className="text-lg leading-snug font-semibold tracking-tight">
-              {card.category}
-            </h2>
-            {isSampleCard(card) ? (
-              <span className="rounded-full bg-secondary px-2.5 py-0.5 text-xs font-medium text-secondary-foreground">
-                Sample card
-              </span>
-            ) : null}
+      {labelledBy === undefined ? (
+        <div className="mb-4 flex items-start gap-3">
+          <CategoryIcon category={card.category} />
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+              <h2 id={headingId} className="text-lg leading-snug font-semibold tracking-tight">
+                Your {card.category.toLocaleLowerCase()} preferences
+              </h2>
+              {isSampleCard(card) ? (
+                <span className="rounded-full bg-secondary px-2.5 py-0.5 text-xs font-medium text-secondary-foreground">
+                  Sample card
+                </span>
+              ) : null}
+            </div>
+            <p className="text-sm text-muted-foreground">
+              {count === 1 ? "1 preference" : `${count} preferences`}
+              {card.timing !== null ? " · when" : ""}
+              {card.frequency !== null ? " · how often" : ""}
+            </p>
           </div>
-          <p className="text-sm text-muted-foreground">
-            {count === 1 ? "1 preference" : `${count} preferences`}
-          </p>
         </div>
-      </div>
+      ) : null}
 
-      {count > 0 ? (
-        <ul className="mt-4 space-y-3 border-t border-border pt-4">
-          {card.preferences.map((item) => (
-            <li key={item.id} className="text-[0.9375rem] leading-snug">
-              <PreferenceLine item={item} />
+      {slots.length > 0 ? (
+        <ul className="flex flex-wrap gap-2" aria-label="Preferences">
+          {slots.map(({ item, kindLabel }) => (
+            <li
+              key={item.id}
+              className="inline-flex items-center gap-1.5 rounded-full bg-accent px-4 py-2 text-base leading-snug font-medium text-accent-foreground"
+            >
+              {kindLabel === "When" ? (
+                <CalendarClock aria-hidden="true" className="size-4 shrink-0" />
+              ) : kindLabel === "How often" ? (
+                <Repeat aria-hidden="true" className="size-4 shrink-0" />
+              ) : null}
+              {kindLabel !== null ? <span className="sr-only">{kindLabel}: </span> : null}
+              {item.label}
             </li>
           ))}
         </ul>
       ) : (
-        <p className="mt-4 border-t border-border pt-4 text-sm text-muted-foreground">
-          No preferences on this card yet.
-        </p>
+        <p className="text-sm text-muted-foreground">No preferences on this card yet.</p>
       )}
 
-      {card.timing !== null || card.frequency !== null ? (
-        <div className="mt-4 space-y-3 border-t border-border pt-4 text-[0.9375rem] leading-snug">
-          {card.timing !== null ? (
-            <SlotRow icon={CalendarClock} title="When" item={card.timing} />
-          ) : null}
-          {card.frequency !== null ? (
-            <SlotRow icon={Repeat} title="How often" item={card.frequency} />
-          ) : null}
-        </div>
-      ) : null}
-
       {card.preferredProfessional !== null ? (
-        <p className="mt-4 flex items-center gap-2 border-t border-border pt-4 text-sm text-muted-foreground">
-          <UserRound aria-hidden="true" className="size-4 shrink-0" />
-          <span>Linked to {card.preferredProfessional.name} (optional)</span>
+        <p className="mt-5 flex items-center gap-2 border-t border-border pt-4 text-lg text-muted-foreground">
+          <UserRound aria-hidden="true" className="size-5 shrink-0" />
+          <span>
+            Preferred professional:{" "}
+            <span className="font-semibold text-foreground">{card.preferredProfessional.name}</span>
+          </span>
         </p>
       ) : null}
     </article>

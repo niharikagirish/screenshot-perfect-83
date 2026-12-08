@@ -1,8 +1,7 @@
-import { findDemoSample } from "@/data/demo-responses";
 import { detectComplaintSignals } from "@/lib/complaint-signals";
 import {
   extractionRequestSchema,
-  labelFromQuote,
+  labelForItem,
   modelExtractionSchema,
   type DecisionSource,
   type ExtractionRequest,
@@ -12,16 +11,17 @@ import {
 import { decideCaptureRoute } from "@/lib/preference-domain";
 
 /**
- * How extraction runs. The server chooses the mode: "demo" only when it has confirmed
- * that no AI key is configured. An AI failure never falls back to demo mode.
+ * Extraction always asks the real model (through `callModel`). There is no demo or
+ * sample fallback: when the model can't be reached or answers badly, the customer is
+ * told and nothing is saved.
  */
-export type ExtractionDeps =
-  | { mode: "demo" }
-  | { mode: "ai"; callModel: (request: ExtractionRequest) => Promise<ModelCallOutcome> };
+export interface ExtractionDeps {
+  callModel: (request: ExtractionRequest) => Promise<ModelCallOutcome>;
+}
 
 function safetyResult(
   request: ExtractionRequest,
-  mode: ExtractionDeps["mode"],
+  mode: "ai",
   decidedBy: DecisionSource,
 ): ExtractionResult {
   return {
@@ -38,14 +38,14 @@ export async function runExtraction(
   rawInput: unknown,
   deps: ExtractionDeps,
 ): Promise<ExtractionResult> {
-  const { mode } = deps;
+  const mode = "ai" as const;
 
   const parsedInput = extractionRequestSchema.safeParse(rawInput);
   if (!parsedInput.success) return { status: "invalid_input", mode };
   const request = parsedInput.data;
 
   // Local safety rules run first: a low rating or a clear complaint signal never
-  // reaches the model or a sample response.
+  // reaches the model.
   if (request.rating !== null && request.rating <= 3) {
     return safetyResult(request, mode, "rating");
   }
@@ -53,33 +53,23 @@ export async function runExtraction(
     return safetyResult(request, mode, "complaint_signal");
   }
 
-  let output: unknown;
-  let decidedBy: DecisionSource;
-
-  if (deps.mode === "demo") {
-    const sample = findDemoSample(request.message, request.categoryHint);
-    if (sample === null) return { status: "demo_unsupported", mode: "demo" };
-    output = sample.response;
-    decidedBy = "demo_sample";
-  } else {
-    let outcome: ModelCallOutcome;
-    try {
-      outcome = await deps.callModel(request);
-    } catch {
-      outcome = { ok: false, failure: "unknown", retryable: true };
-    }
-    if (!outcome.ok) {
-      if (outcome.failure === "invalid_json") return { status: "invalid_response", mode: "ai" };
-      return {
-        status: "ai_unavailable",
-        mode: "ai",
-        reason: outcome.failure,
-        retryable: outcome.retryable,
-      };
-    }
-    output = outcome.output;
-    decidedBy = "ai_model";
+  let outcome: ModelCallOutcome;
+  try {
+    outcome = await deps.callModel(request);
+  } catch {
+    outcome = { ok: false, failure: "unknown", retryable: true };
   }
+  if (!outcome.ok) {
+    if (outcome.failure === "invalid_json") return { status: "invalid_response", mode };
+    return {
+      status: "ai_unavailable",
+      mode,
+      reason: outcome.failure,
+      retryable: outcome.retryable,
+    };
+  }
+  const output = outcome.output;
+  const decidedBy: DecisionSource = "ai_model";
 
   const parsedOutput = modelExtractionSchema.safeParse(output);
   if (!parsedOutput.success) return { status: "invalid_response", mode };
@@ -113,7 +103,7 @@ export async function runExtraction(
     category: request.categoryHint,
     preferences: decision.preferences.map((preference) => ({
       ...preference,
-      label: labelFromQuote(preference.quote),
+      label: labelForItem(preference.kind, preference.quote),
     })),
   };
 }

@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 
 import { PreferenceCardApp } from "@/components/preference-card/preference-card-app";
-import { parseHomeSearch, viewFromSearch } from "@/lib/app-navigation";
+import { parseHomeSearch, screenFromSearch } from "@/lib/app-navigation";
 
 // Every Preference Card screen lives in this route (see AGENTS.md); the current screen is
 // a validated `view` search parameter. The home route ships no og:image, so serve-time
@@ -23,5 +23,5 @@ export const Route = createFileRoute("/")({
 
 function Index() {
   const search = Route.useSearch();
-  return <PreferenceCardApp view={viewFromSearch(search)} />;
+  return <PreferenceCardApp screen={screenFromSearch(search)} />;
 }

@@ -5,8 +5,10 @@ import {
   backUpAndResetStorage,
   loadPreferenceCards,
   parseStoredCards,
+  savePreferenceCards,
   type StorageLoadResult,
 } from "@/lib/preference-storage";
+import type { PreferenceCard } from "@/data/sample";
 
 /**
  * Saved cards as the UI sees them. "loading" covers the first render: localStorage is
@@ -23,6 +25,16 @@ export type RecoveryResult =
   /** Nothing was reset. */
   | { status: "failed"; reason: "no_browser" | "storage_error" | "backup_failed" | "write_failed" };
 
+/** What a save or delete did. Nothing is written unless the status is "saved". */
+export type CommitResult =
+  | { status: "saved"; cards: PreferenceCard[] }
+  /** The saved cards changed since the customer reviewed them; nothing was written. */
+  | { status: "changed" }
+  | {
+      status: "failed";
+      reason: "unavailable" | "corrupted" | "invalid_cards" | "write_failed";
+    };
+
 export interface UsePreferenceCards {
   state: PreferenceCardsState;
   /** Reads storage again. */
@@ -33,6 +45,14 @@ export interface UsePreferenceCards {
    * is reset if the backup fails.
    */
   recoverCorruptedStorage: () => RecoveryResult;
+  /**
+   * Re-reads the saved cards, applies `update` to them and saves the result. `update`
+   * returns null when the fresh cards differ from what the customer reviewed, and then
+   * nothing is written. Never writes over unreadable data.
+   */
+  commitCards: (update: (current: PreferenceCard[]) => PreferenceCard[] | null) => CommitResult;
+  /** Deletes one card (after the customer has confirmed). */
+  deleteCard: (cardId: string) => CommitResult;
 }
 
 type CurrentStoredValue = "corrupted" | "readable" | "empty" | "unavailable";
@@ -90,5 +110,53 @@ export function usePreferenceCards(): UsePreferenceCards {
     return { status: "reset", backupKey: result.backupKey };
   }, [reload]);
 
-  return { state, reload, recoverCorruptedStorage };
+  const commitCards = useCallback(
+    (update: (current: PreferenceCard[]) => PreferenceCard[] | null): CommitResult => {
+      // Always work from what is stored now, never from an earlier read.
+      const fresh = loadPreferenceCards();
+      if (fresh.status !== "ready") {
+        setState(fresh);
+        return {
+          status: "failed",
+          reason: fresh.status === "corrupted" ? "corrupted" : "unavailable",
+        };
+      }
+
+      const next = update(fresh.cards);
+      if (next === null) {
+        setState(fresh);
+        return { status: "changed" };
+      }
+
+      const saved = savePreferenceCards(next);
+      if (!saved.ok) {
+        reload();
+        switch (saved.reason) {
+          case "invalid_cards":
+            return { status: "failed", reason: "invalid_cards" };
+          case "corrupted_storage":
+            return { status: "failed", reason: "corrupted" };
+          case "no_browser":
+            return { status: "failed", reason: "unavailable" };
+          case "write_failed":
+            return { status: "failed", reason: "write_failed" };
+        }
+      }
+      setState({ status: "ready", cards: next, origin: "stored" });
+      return { status: "saved", cards: next };
+    },
+    [reload],
+  );
+
+  const deleteCard = useCallback(
+    (cardId: string) =>
+      commitCards((current) =>
+        current.some((card) => card.id === cardId)
+          ? current.filter((card) => card.id !== cardId)
+          : null,
+      ),
+    [commitCards],
+  );
+
+  return { state, reload, recoverCorruptedStorage, commitCards, deleteCard };
 }

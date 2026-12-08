@@ -73,6 +73,7 @@ function isPreferenceItem(value: unknown): value is PreferenceItem {
     typeof value["id"] === "string" &&
     typeof value["label"] === "string" &&
     typeof quote === "string" &&
+    (value["avoid"] === undefined || typeof value["avoid"] === "boolean") &&
     (source === "customer" ||
       // An AI-derived preference must keep the customer's exact words it came from.
       (source === "ai" && quote.trim().length > 0))

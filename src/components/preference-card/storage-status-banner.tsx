@@ -22,7 +22,7 @@ export function StorageStatusBanner({ state }: { state: PreferenceCardsState }) 
       role="status"
       className={cn(
         "rounded-2xl border p-4",
-        corrupted ? "border-destructive/40 bg-card" : "border-border bg-secondary",
+        corrupted ? "border-transparent bg-alert-surface" : "border-transparent bg-secondary",
       )}
     >
       <div className="flex gap-3">
@@ -30,7 +30,7 @@ export function StorageStatusBanner({ state }: { state: PreferenceCardsState }) 
           aria-hidden="true"
           className={cn(
             "mt-0.5 size-5 shrink-0",
-            corrupted ? "text-destructive" : "text-muted-foreground",
+            corrupted ? "text-alert" : "text-muted-foreground",
           )}
         />
         <div className="min-w-0 flex-1">

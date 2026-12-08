@@ -79,4 +79,63 @@ describe("matching professionals to saved preferences", () => {
     if (!reloaded) return;
     expect(summary(reloaded).map((match) => match.name)).toEqual(["Anita", "Meena", "Kavya"]);
   });
+
+  it("never suggests a professional whose profile offers what the customer avoids", () => {
+    const card: PreferenceCard = {
+      ...spaCardWithoutProfessional,
+      preferences: [
+        { id: "a1", label: "Avoid deep tissue", quote: "deep tissue", source: "ai", avoid: true },
+        { id: "a2", label: "Medium pressure", quote: "Medium pressure", source: "ai" },
+      ],
+    };
+    // Anita is tagged "deep tissue": she is left out even though she offers medium pressure.
+    expect(summary(card).map((match) => match.name)).not.toContain("Anita");
+    expect(summary(card).map((match) => match.name)).toContain("Meena");
+  });
+
+  it("treats an older 'No …' label as something to avoid", () => {
+    const card: PreferenceCard = {
+      ...spaCardWithoutProfessional,
+      preferences: [
+        { id: "n1", label: "No deep tissue", quote: "", source: "customer" },
+        { id: "n2", label: "Feet first", quote: "feet first", source: "ai" },
+      ],
+    };
+    expect(summary(card).map((match) => match.name)).not.toContain("Anita");
+  });
+
+  it("counts a profile that also says 'no …' as honouring an avoid instruction", () => {
+    const card: PreferenceCard = {
+      id: "bath",
+      category: "Bathroom cleaning",
+      preferences: [
+        { id: "b1", label: "Avoid strong smell", quote: "strong smell", source: "ai", avoid: true },
+      ],
+      timing: null,
+      frequency: null,
+      preferredProfessional: null,
+    };
+    const names = summary(card).map((match) => match.name);
+    // Leela's profile says "no strong smell"; Ritu's says nothing about it.
+    expect(names).toContain("Leela");
+    expect(names).not.toContain("Ritu");
+  });
+
+  it("keeps the avoid flag through saving and loading", () => {
+    const card: PreferenceCard = {
+      ...spaCardWithoutProfessional,
+      preferences: [
+        {
+          id: "s1",
+          label: "Avoid scented products",
+          quote: "scented products",
+          source: "ai",
+          avoid: true,
+        },
+      ],
+    };
+    expect(savePreferenceCards([card]).ok).toBe(true);
+    const loaded = loadPreferenceCards();
+    expect(loaded.status === "ready" && loaded.cards[0]?.preferences[0]?.avoid).toBe(true);
+  });
 });

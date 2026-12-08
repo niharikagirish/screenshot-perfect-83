@@ -1,109 +1,99 @@
-import {
-  Outlet,
-  RouterProvider,
-  createMemoryHistory,
-  createRootRoute,
-  createRoute,
-  createRouter,
-} from "@tanstack/react-router";
-import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { FOOTER_DISCLAIMER } from "@/components/preference-card/app-shell";
-import { PreferenceCardApp } from "@/components/preference-card/preference-card-app";
-import { parseHomeSearch, viewFromSearch } from "@/lib/app-navigation";
+import { Route } from "@/routes/index";
+import { parseHomeSearch } from "@/lib/app-navigation";
 import { STORAGE_KEY } from "@/lib/preference-storage";
 
-// A test router with the same `/` route, search validation and screen component as the
-// app, without the HTML document shell (jsdom cannot render <html> inside a container).
-function renderApp(url = "/") {
-  const rootRoute = createRootRoute({ component: Outlet });
-  const indexRoute = createRoute({
-    getParentRoute: () => rootRoute,
-    path: "/",
-    validateSearch: parseHomeSearch,
-    component: function TestIndex() {
-      const search = indexRoute.useSearch();
-      return <PreferenceCardApp view={viewFromSearch(search)} />;
-    },
-  });
-  const router = createRouter({
-    routeTree: rootRoute.addChildren([indexRoute]),
-    history: createMemoryHistory({ initialEntries: [url] }),
-  });
-  render(<RouterProvider router={router} />);
-  return router;
-}
+import { renderApp } from "./render-app";
+
+vi.mock("@/lib/extract-preferences.functions", () => ({ extractPreferences: vi.fn() }));
 
 describe("Preference Card app", () => {
   beforeEach(() => window.localStorage.clear());
   afterEach(() => window.localStorage.clear());
 
-  it("shows Home with the prototype notice and the exact footer disclaimer", async () => {
+  it("shows Home with the one-line prototype disclaimer", async () => {
     renderApp();
     expect(
-      await screen.findByRole("heading", { level: 1, name: "Tell us once how you like it done." }),
+      await screen.findByRole("heading", { level: 1, name: "Tell us how you like it done." }),
     ).toBeInTheDocument();
-    expect(screen.getByRole("note", { name: "Prototype notice" })).toHaveTextContent(
-      "Concept prototype",
-    );
     expect(screen.getByText(FOOTER_DISCLAIMER)).toBeInTheDocument();
-    expect(FOOTER_DISCLAIMER).toBe(
-      "Student concept prototype for an Urban Company preference-card experience. Not affiliated with or endorsed by Urban Company. Synthetic data only.",
-    );
+    expect(FOOTER_DISCLAIMER).toBe("Concept prototype · Not affiliated with UC");
   });
 
-  it("lists unbuilt scenarios as text only, never as buttons or links", async () => {
+  it("uses the same search validation as the real home route", () => {
+    expect(Route.options.validateSearch).toBe(parseHomeSearch);
+  });
+
+  it("opens all three journeys from Home as real links", async () => {
     renderApp();
-    const scenarios = await screen.findByRole("region", { name: "Ways to try it" });
-    expect(within(scenarios).queryAllByRole("button")).toHaveLength(0);
-    expect(within(scenarios).queryAllByRole("link")).toHaveLength(0);
-    expect(within(scenarios).getAllByText("Coming soon")).toHaveLength(3);
-  });
-
-  it("summarises the saved sample card once storage has loaded", async () => {
-    renderApp();
-    expect(await screen.findByText("1 card saved")).toBeInTheDocument();
-  });
-
-  it("falls back to Home for an invalid view", async () => {
-    renderApp("/?view=review");
+    const journeys = await screen.findByRole("navigation", { name: "Ways to start" });
     expect(
-      await screen.findByRole("heading", { level: 1, name: "Tell us once how you like it done." }),
+      within(journeys)
+        .getAllByRole("link")
+        .map((link) => link.textContent),
+    ).toEqual([
+      expect.stringContaining("After a recent booking"),
+      expect.stringContaining("Book again"),
+      expect.stringContaining("Your professionals"),
+    ]);
+    expect(within(journeys).queryByText("Coming soon")).toBeNull();
+  });
+
+  it("keeps Home to the three choices, without status labels", async () => {
+    renderApp();
+    await screen.findByRole("navigation", { name: "Ways to start" });
+    expect(screen.queryByText("1 card saved")).toBeNull();
+    expect(screen.queryByText(/How it works/)).toBeNull();
+  });
+
+  it("falls back to Home for an unknown view", async () => {
+    renderApp("/?view=unknown");
+    expect(
+      await screen.findByRole("heading", { level: 1, name: "Tell us how you like it done." }),
     ).toBeInTheDocument();
   });
 
-  it("opens Your cards, shows every quote, and moves focus to the new heading", async () => {
+  it("opens a journey, moves focus to the new heading, and shows the card simply", async () => {
     const router = renderApp();
-    fireEvent.click(await screen.findByRole("link", { name: "View your cards" }));
-
-    const heading = await screen.findByRole("heading", { level: 1, name: "Your preference cards" });
+    fireEvent.click(await screen.findByRole("link", { name: /Your professionals/ }));
+    const heading = await screen.findByRole("heading", { level: 1, name: "Your professionals" });
     await waitFor(() => expect(heading).toHaveFocus());
-    expect(router.state.location.search).toEqual({ view: "cards" });
+    expect(router.state.location.search).toEqual({ view: "professionals" });
 
-    const card = screen.getByRole("article", { name: "Spa" });
-    expect(within(card).getByText("Sample card")).toBeInTheDocument();
-    for (const quote of ["medium pressure", "fragrance-free oil", "feet first", "Swedish"]) {
-      expect(within(card).getByText(quote)).toBeInTheDocument();
+    fireEvent.click(await screen.findByRole("link", { name: /Priya · Spa/ }));
+    const card = await screen.findByRole("article", { name: "Your spa preferences" });
+    const chips = within(card).getByRole("list", { name: "Preferences" });
+    for (const label of [
+      "Medium pressure",
+      "Fragrance-free oil",
+      "Feet first",
+      "Swedish technique",
+    ]) {
+      expect(within(chips).getByText(label)).toBeInTheDocument();
     }
-    expect(within(card).getByText("Linked to Priya (optional)")).toBeInTheDocument();
+    expect(within(card).getByText(/Preferred professional:/)).toHaveTextContent("Priya");
+    // Source quotes stay in the data but aren't shown.
+    expect(within(card).queryByText("Where these came from")).toBeNull();
   });
 
   it("returns Home with the browser back button and with the in-app back link", async () => {
     const router = renderApp();
-    fireEvent.click(await screen.findByRole("link", { name: "View your cards" }));
-    await screen.findByRole("heading", { level: 1, name: "Your preference cards" });
+    fireEvent.click(await screen.findByRole("link", { name: /Book again/ }));
+    await screen.findByRole("heading", { level: 1, name: "Book again" });
 
     act(() => router.history.back());
     expect(
-      await screen.findByRole("heading", { level: 1, name: "Tell us once how you like it done." }),
+      await screen.findByRole("heading", { level: 1, name: "Tell us how you like it done." }),
     ).toBeInTheDocument();
 
     act(() => router.history.forward());
-    await screen.findByRole("heading", { level: 1, name: "Your preference cards" });
+    await screen.findByRole("heading", { level: 1, name: "Book again" });
     fireEvent.click(screen.getByRole("link", { name: "Back to Home" }));
     expect(
-      await screen.findByRole("heading", { level: 1, name: "Tell us once how you like it done." }),
+      await screen.findByRole("heading", { level: 1, name: "Tell us how you like it done." }),
     ).toBeInTheDocument();
   });
 

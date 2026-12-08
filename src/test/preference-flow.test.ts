@@ -24,10 +24,10 @@ const startBooking: FlowAction = {
 };
 const spaMessage = "Medium pressure worked well, and I liked that you started with my feet.";
 
-const cardResult: ExtractionResult = {
+const cardResult: Extract<ExtractionResult, { status: "ok" }> = {
   status: "ok",
-  mode: "demo",
-  decidedBy: "demo_sample",
+  mode: "ai",
+  decidedBy: "ai_model",
   route: "card",
   category: "Spa",
   preferences: [{ kind: "preference", quote: "Medium pressure", label: "Medium pressure" }],
@@ -110,37 +110,29 @@ describe("outcomeFromResult", () => {
   it("leads a card result to review, keeping the mode the result reports", () => {
     expect(outcomeFromResult(cardResult)).toEqual({
       kind: "review",
-      mode: "demo",
-      decidedBy: "demo_sample",
-      category: "Spa",
-      preferences: cardResult.preferences,
-    });
-    expect(outcomeFromResult({ ...cardResult, mode: "ai", decidedBy: "ai_model" })).toMatchObject({
-      kind: "review",
       mode: "ai",
+      decidedBy: "ai_model",
+      category: "Spa",
+      preferences: [{ kind: "preference", quote: "Medium pressure", label: "Medium pressure" }],
     });
   });
 
   it("treats a card route with no preferences as nothing found", () => {
     expect(outcomeFromResult({ ...cardResult, preferences: [] })).toEqual({
       kind: "no_preferences",
-      mode: "demo",
+      mode: "ai",
     });
   });
 
   it.each([
-    ["safety", { kind: "safety", mode: "demo", decidedBy: "demo_sample" }],
-    ["out_of_scope", { kind: "out_of_scope", mode: "demo" }],
-    ["no_preferences", { kind: "no_preferences", mode: "demo" }],
+    ["safety", { kind: "safety", mode: "ai", decidedBy: "ai_model" }],
+    ["out_of_scope", { kind: "out_of_scope", mode: "ai" }],
+    ["no_preferences", { kind: "no_preferences", mode: "ai" }],
   ] as const)("maps the %s route", (route, expected) => {
     expect(outcomeFromResult({ ...cardResult, route, preferences: [] })).toEqual(expected);
   });
 
   it("maps every non-ok status to its own honest outcome", () => {
-    expect(outcomeFromResult({ status: "demo_unsupported", mode: "demo" })).toEqual({
-      kind: "demo_unsupported",
-      mode: "demo",
-    });
     expect(
       outcomeFromResult({
         status: "ai_unavailable",
@@ -153,9 +145,9 @@ describe("outcomeFromResult", () => {
       kind: "invalid_response",
       mode: "ai",
     });
-    expect(outcomeFromResult({ status: "invalid_input", mode: "demo" })).toEqual({
+    expect(outcomeFromResult({ status: "invalid_input", mode: "ai" })).toEqual({
       kind: "invalid_input",
-      mode: "demo",
+      mode: "ai",
     });
   });
 });
@@ -216,7 +208,7 @@ describe("flowReducer", () => {
     expect(submitting).toMatchObject({ status: "submitting", requestId: 7 });
 
     const done = flowReducer(submitting, { type: "result", requestId: 7, result: cardResult });
-    expect(done).toMatchObject({ status: "done", outcome: { kind: "review", mode: "demo" } });
+    expect(done).toMatchObject({ status: "done", outcome: { kind: "review", mode: "ai" } });
   });
 
   it("ignores a stale result or failure for another request", () => {
@@ -255,7 +247,11 @@ describe("flowReducer", () => {
       { type: "start", entry: "describe", category: "Spa" },
       { type: "edit", patch: { message: spaMessage } },
       { type: "submit", requestId: 1 },
-      { type: "result", requestId: 1, result: { status: "demo_unsupported", mode: "demo" } },
+      {
+        type: "result",
+        requestId: 1,
+        result: { status: "ai_unavailable", mode: "ai", reason: "timeout", retryable: true },
+      },
       { type: "edit_again" },
     ]);
     expect(state).toEqual({
@@ -267,7 +263,32 @@ describe("flowReducer", () => {
         message: spaMessage,
         bookingId: null,
       },
+      // The failure is shown inline under the customer's own words.
+      notice: { kind: "failed", retryable: true, reason: "timeout" },
     });
+  });
+
+  it("returns vague words to the capture screen with a needs-detail notice", () => {
+    const state = run([
+      { type: "start", entry: "describe", category: "Spa" },
+      { type: "edit", patch: { message: "Good experience." } },
+      { type: "submit", requestId: 1 },
+      {
+        type: "result",
+        requestId: 1,
+        result: { ...cardResult, route: "no_preferences", preferences: [] },
+      },
+      { type: "edit_again" },
+    ]);
+    expect(state).toMatchObject({
+      status: "editing",
+      input: { message: "Good experience." },
+      notice: { kind: "needs_detail" },
+    });
+    // Editing the words clears the notice.
+    expect(
+      flowReducer(state, { type: "edit", patch: { message: "Gentle pressure" } }),
+    ).not.toHaveProperty("notice");
   });
 
   it("resets to idle from any state", () => {

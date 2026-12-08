@@ -1,4 +1,8 @@
-- [x] Stage 1: add independently tested quote/safety rules and local sample-card persistence.
-- [ ] Stage 2: build the mobile-first entry, capture, review, safety, and professionals screens, then connect grounded AI extraction.
-- [ ] Stage 3: verify editable, reopenable, and deletable local cards plus the core customer journeys and mobile layout.
-- [ ] Keep matching and evaluation deferred until the core MVP works.
+- [x] Stage 1: quote and safety rules with tests; local sample-card storage.
+- [x] Stage 2: grounded extraction server function through the Lovable AI Gateway, safety routing and matching.
+- [x] Stage 3 MVP: three entry points; rating → capture → combined saved card; low-rating and complaint safety; Book again with automatic card / no-card branching to Your options; Your professionals with inline editing, Find similar and empty-editor cards for Rahul and Sunita; "avoid" preferences respected in grounding and matching.
+- [x] Lovable-ready: real AI only (no demo mode), `google/gemini-3.1-flash-lite`, inline failure and retry states, verified against both Lovable publish presets.
+- [ ] Run the test inputs against the live model in Lovable Preview and record the results (not done yet: no key in this repository's environment).
+- [ ] Synonym-aware matching that still respects avoid instructions.
+- [ ] Hindi/Hinglish and voice input.
+- [ ] Before any real use: sign-in, rate limiting on the server function, a server-side store, and a support handoff for complaints.

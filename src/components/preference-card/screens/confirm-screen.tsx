@@ -1,0 +1,145 @@
+import { Link } from "@tanstack/react-router";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+
+import type { CommitResult } from "@/hooks/use-preference-cards";
+import { searchForView } from "@/lib/app-navigation";
+import { applySavePlan, planSave, reviewStatus, type SavePlan } from "@/lib/card-draft";
+import { cn } from "@/lib/utils";
+
+import { useApp } from "../app-context";
+import { ScreenHeading } from "../screen-heading";
+import { actionClass } from "../styles";
+
+const FAILURE_TEXT: Record<Extract<CommitResult, { status: "failed" }>["reason"], string> = {
+  unavailable: "This browser isn't letting the prototype save anything, so nothing was saved.",
+  corrupted: "Your saved cards can't be read, so nothing was saved.",
+  invalid_cards: "Something about this card couldn't be saved. Nothing was changed.",
+  write_failed: "The browser refused to save (it may be full). Nothing was changed.",
+};
+
+/**
+ * Saving, between a valid extraction and the saved card. The card is saved automatically
+ * (there is no separate preview to confirm), then the saved screen shows it once. With a
+ * card already saved for the service, the new preferences are added to it: nothing on it
+ * is removed or replaced, and preferences already on it aren't added twice. If the browser
+ * refuses, nothing is saved and the customer can try again.
+ */
+export function ConfirmScreen() {
+  const { review, cards, flow, go, journey, setLastSave } = useApp();
+  const draft = review.draft;
+  const [problem, setProblem] = useState<ReactNode>(null);
+  const problemRef = useRef<HTMLDivElement>(null);
+  // Once saved, the draft is cleared on purpose: do not treat that as a lost draft.
+  const finished = useRef(false);
+
+  const ready = draft !== null && reviewStatus(draft).canContinue;
+  useEffect(() => {
+    if (finished.current) return;
+    if (draft === null || !ready) go({ view: "home" }, { replace: true });
+  }, [draft, ready, go]);
+
+  const cardList = cards.state.status === "ready" ? cards.state.cards : null;
+  const plan: SavePlan | null = useMemo(
+    () =>
+      draft !== null && cardList !== null
+        ? planSave({ draft, cards: cardList, choice: "merge" })
+        : null,
+    [draft, cardList],
+  );
+
+  function save() {
+    // Saves once: a repeated attempt after success is ignored.
+    if (plan === null || draft === null || finished.current) return;
+    const result = cards.commitCards((current) => applySavePlan(current, plan));
+    if (result.status === "saved") {
+      finished.current = true;
+      // Book again and "Your professionals" continue from the saved card to your options.
+      const bookingId =
+        flow.state.status !== "idle" && flow.state.input.entry === "describe"
+          ? journey.bookingId
+          : null;
+      setLastSave({ cardId: plan.card.id });
+      review.clear();
+      flow.dispatch({ type: "reset" });
+      go({ view: "saved", cardId: plan.card.id, bookingId }, { replace: true });
+      return;
+    }
+    if (result.status === "changed") {
+      setProblem("Your saved cards changed in another tab. Please try again.");
+      return;
+    }
+    setProblem(
+      <>
+        {FAILURE_TEXT[result.reason]}
+        {result.reason === "corrupted" ? (
+          <>
+            {" "}
+            <Link
+              to="/"
+              search={searchForView("storage")}
+              className="font-semibold text-primary underline"
+            >
+              Find out more
+            </Link>
+          </>
+        ) : null}
+      </>,
+    );
+  }
+
+  // Save as soon as the plan is ready, once.
+  const attempted = useRef(false);
+  useEffect(() => {
+    if (plan === null || attempted.current) return;
+    attempted.current = true;
+    save();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [plan]);
+
+  useEffect(() => {
+    if (problem !== null) problemRef.current?.focus();
+  }, [problem]);
+
+  const storageBlocked = cards.state.status === "unavailable" || cards.state.status === "corrupted";
+
+  if (problem === null && !storageBlocked) {
+    return (
+      <div aria-busy="true">
+        <ScreenHeading>Saving your card…</ScreenHeading>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-6">
+      <ScreenHeading>Your card wasn't saved</ScreenHeading>
+      <div
+        ref={problemRef}
+        tabIndex={-1}
+        role="alert"
+        className="rounded-xl bg-alert-surface p-4 leading-relaxed text-alert outline-none"
+      >
+        {problem ?? (
+          <>
+            Saving isn't possible in this browser right now.{" "}
+            <Link
+              to="/"
+              search={searchForView("storage")}
+              className="font-semibold text-primary underline"
+            >
+              Find out more
+            </Link>
+          </>
+        )}
+      </div>
+      <button
+        type="button"
+        disabled={plan === null || storageBlocked}
+        onClick={save}
+        className={cn(actionClass.primary, "w-full")}
+      >
+        Try again
+      </button>
+    </div>
+  );
+}

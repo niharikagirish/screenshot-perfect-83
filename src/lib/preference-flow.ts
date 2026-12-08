@@ -49,16 +49,29 @@ export type FlowOutcome =
     }
   | { kind: "out_of_scope"; mode: ExtractionMode }
   | { kind: "no_preferences"; mode: ExtractionMode }
-  | { kind: "demo_unsupported"; mode: "demo" }
   | { kind: "ai_unavailable"; mode: "ai"; reason: AiFailureReason; retryable: boolean }
   | { kind: "invalid_response"; mode: ExtractionMode }
   | { kind: "invalid_input"; mode: ExtractionMode }
   /** The request itself failed (offline, server error): no mode is known. */
   | { kind: "request_failed" };
 
+/**
+ * Why the customer is back on the capture screen after submitting: shown inline under
+ * their words, which are kept. A complaint never becomes a notice (it goes to safety).
+ */
+export type CaptureNotice =
+  | { kind: "needs_detail" }
+  | { kind: "out_of_scope" }
+  | {
+      kind: "failed";
+      retryable: boolean;
+      reason: AiFailureReason | "invalid_response" | "request_failed";
+    }
+  | { kind: "invalid_input" };
+
 export type FlowState =
   | { status: "idle" }
-  | { status: "editing"; input: CaptureInput }
+  | { status: "editing"; input: CaptureInput; notice?: CaptureNotice }
   | { status: "submitting"; input: CaptureInput; requestId: number }
   | { status: "done"; input: CaptureInput; outcome: FlowOutcome };
 
@@ -155,8 +168,6 @@ export function outcomeFromResult(result: ExtractionResult): FlowOutcome {
           };
       }
       break;
-    case "demo_unsupported":
-      return { kind: "demo_unsupported", mode: "demo" };
     case "ai_unavailable":
       return {
         kind: "ai_unavailable",
@@ -170,6 +181,27 @@ export function outcomeFromResult(result: ExtractionResult): FlowOutcome {
       return { kind: "invalid_input", mode: result.mode };
   }
   return { kind: "request_failed" };
+}
+
+/** The inline notice for an outcome that returns to the capture screen, or null. */
+export function noticeFor(outcome: FlowOutcome): CaptureNotice | null {
+  switch (outcome.kind) {
+    case "no_preferences":
+      return { kind: "needs_detail" };
+    case "out_of_scope":
+      return { kind: "out_of_scope" };
+    case "ai_unavailable":
+      return { kind: "failed", retryable: outcome.retryable, reason: outcome.reason };
+    case "invalid_response":
+      return { kind: "failed", retryable: true, reason: "invalid_response" };
+    case "request_failed":
+      return { kind: "failed", retryable: true, reason: "request_failed" };
+    case "invalid_input":
+      return { kind: "invalid_input" };
+    case "review":
+    case "safety":
+      return null;
+  }
 }
 
 function emptyInput(entry: CaptureEntry): CaptureInput {
@@ -226,7 +258,10 @@ export function flowReducer(state: FlowState, action: FlowAction): FlowState {
 
     case "edit_again": {
       if (state.status !== "done") return state;
-      return { status: "editing", input: state.input };
+      const notice = noticeFor(state.outcome);
+      return notice === null
+        ? { status: "editing", input: state.input }
+        : { status: "editing", input: state.input, notice };
     }
 
     case "reset":

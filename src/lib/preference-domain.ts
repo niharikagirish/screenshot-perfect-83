@@ -1,6 +1,12 @@
 import type { ExtractionCategory } from "@/data/sample";
 
-export type PreferenceKind = "preference" | "timing" | "frequency";
+/**
+ * - preference: how the customer wants the service done ("gentle pressure").
+ * - avoid: something the customer explicitly does not want ("strong pressure" in "I don't
+ *   like strong pressure"). This is a preference, not a complaint.
+ * - timing / frequency: when, and how often.
+ */
+export type PreferenceKind = "preference" | "avoid" | "timing" | "frequency";
 
 export interface ExtractedPreference {
   kind: PreferenceKind;
@@ -23,8 +29,11 @@ const INNER_JOINER = /['’\-‐]/u;
 // Negation scope ends at punctuation or at a contrastive conjunction. "and"/"aur" are
 // deliberately not boundaries: in "no oil and perfume" the negation can carry over, so a
 // quote after "and" is checked against the earlier negation (it may be dropped, never inverted).
+// "and"/"or"/"then" starts a new clause only before a new instruction verb ("avoid strong
+// fragrances and ask before changing the pressure"); otherwise a negation carries over the
+// list ("no oil and perfume" avoids both).
 const CLAUSE_BOUNDARY =
-  /[.,;:!?।|()\n]|\s[–—-]\s|\b(?:but|however|although|though|whereas|lekin|magar|balki)\b|(?:लेकिन|मगर|बल्कि|किंतु|परंतु)/giu;
+  /[.,;:!?।|()\n]|\s[–—-]\s|\b(?:but|however|although|though|whereas|lekin|magar|balki)\b|\b(?:and|or|then)\s+(?=(?:please\s+)?(?:ask|use|start|begin|finish|end|keep|bring|make|give|try|let|call|check|clean|focus|spend|wear|play|put|leave|take|apply|tell|work|go)\b)|(?:लेकिन|मगर|बल्कि|किंतु|परंतु)/giu;
 
 // Negators that change the meaning of words that follow them (English and Hindi).
 const PRECEDING_NEGATORS = new Set([
@@ -84,10 +93,14 @@ function isNegator(word: string, negators: ReadonlySet<string>): boolean {
 
 /** Text from the last clause boundary before `index` up to `index`. */
 function clauseBefore(text: string, index: number): string {
-  const head = text.slice(0, index);
+  // Scan the whole text: a boundary can depend on the words after it (see CLAUSE_BOUNDARY).
   let start = 0;
-  for (const match of head.matchAll(CLAUSE_BOUNDARY)) start = match.index + match[0].length;
-  return head.slice(start);
+  for (const match of text.matchAll(CLAUSE_BOUNDARY)) {
+    const end = match.index + match[0].length;
+    if (end > index) break;
+    start = end;
+  }
+  return text.slice(start, index);
 }
 
 /** Text from `index` up to the next clause boundary. */
@@ -132,6 +145,27 @@ export function isGroundedQuote(sourceText: string, quote: string): boolean {
   return false;
 }
 
+/**
+ * An avoid quote names the thing to avoid ("strong pressure"). It is grounded when it
+ * appears exactly in the customer's text at word boundaries AND the customer negated it in
+ * the same clause ("I don't like strong pressure", "avoid scented products"). So a model can
+ * never turn something the customer asked for into something to avoid.
+ */
+export function isGroundedAvoidQuote(sourceText: string, quote: string): boolean {
+  if (quote.length === 0 || quote.trim() !== quote) return false;
+
+  for (
+    let start = sourceText.indexOf(quote);
+    start !== -1;
+    start = sourceText.indexOf(quote, start + 1)
+  ) {
+    const end = start + quote.length;
+    if (!isWordBoundary(sourceText, start) || !isWordBoundary(sourceText, end)) continue;
+    if (isNegatedInContext(sourceText, start, end)) return true;
+  }
+  return false;
+}
+
 export function keepGroundedPreferences(
   sourceText: string,
   preferences: readonly ExtractedPreference[],
@@ -140,7 +174,11 @@ export function keepGroundedPreferences(
   const grounded: ExtractedPreference[] = [];
 
   for (const preference of preferences) {
-    if (!isGroundedQuote(sourceText, preference.quote)) continue;
+    const isGrounded =
+      preference.kind === "avoid"
+        ? isGroundedAvoidQuote(sourceText, preference.quote)
+        : isGroundedQuote(sourceText, preference.quote);
+    if (!isGrounded) continue;
     const key = `${preference.kind}:${preference.quote}`;
     if (seen.has(key)) continue;
     seen.add(key);

@@ -1,9 +1,22 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { INITIAL_PREFERENCE_CARDS } from "@/data/sample";
-import { usePreferenceCards, type RecoveryResult } from "@/hooks/use-preference-cards";
+import { INITIAL_PREFERENCE_CARDS, type PreferenceCard } from "@/data/sample";
+import {
+  usePreferenceCards,
+  type CommitResult,
+  type RecoveryResult,
+} from "@/hooks/use-preference-cards";
 import { CORRUPTED_BACKUP_KEY_PREFIX, STORAGE_KEY } from "@/lib/preference-storage";
+
+const extraCard: PreferenceCard = {
+  id: "card-extra",
+  category: "Kitchen cleaning",
+  preferences: [{ id: "p1", label: "Food-safe products", quote: "", source: "customer" }],
+  timing: null,
+  frequency: null,
+  preferredProfessional: null,
+};
 
 describe("usePreferenceCards", () => {
   beforeEach(() => window.localStorage.clear());
@@ -103,6 +116,67 @@ describe("usePreferenceCards", () => {
     expect(setItem).not.toHaveBeenCalled();
     getItem.mockRestore();
     expect(window.localStorage.getItem(STORAGE_KEY)).toBe("{not json");
+  });
+
+  it("saves from a fresh read, and writes nothing when the update reports a change", async () => {
+    const { result } = renderHook(() => usePreferenceCards());
+    await waitFor(() => expect(result.current.state.status).toBe("ready"));
+
+    let commit: CommitResult | undefined;
+    act(() => {
+      commit = result.current.commitCards((current) => [...current, extraCard]);
+    });
+    expect(commit?.status).toBe("saved");
+    expect(result.current.state).toMatchObject({ status: "ready" });
+    expect(JSON.parse(window.localStorage.getItem(STORAGE_KEY) ?? "").cards).toHaveLength(2);
+
+    const before = window.localStorage.getItem(STORAGE_KEY);
+    act(() => {
+      commit = result.current.commitCards(() => null);
+    });
+    expect(commit).toEqual({ status: "changed" });
+    expect(window.localStorage.getItem(STORAGE_KEY)).toBe(before);
+  });
+
+  it("never writes over unreadable data when saving", async () => {
+    const { result } = renderHook(() => usePreferenceCards());
+    await waitFor(() => expect(result.current.state.status).toBe("ready"));
+    window.localStorage.setItem(STORAGE_KEY, "{broken");
+
+    let commit: CommitResult | undefined;
+    act(() => {
+      commit = result.current.commitCards((current) => [...current, extraCard]);
+    });
+    expect(commit).toEqual({ status: "failed", reason: "corrupted" });
+    expect(window.localStorage.getItem(STORAGE_KEY)).toBe("{broken");
+    expect(result.current.state.status).toBe("corrupted");
+  });
+
+  it("reports a failed write honestly", async () => {
+    const { result } = renderHook(() => usePreferenceCards());
+    await waitFor(() => expect(result.current.state.status).toBe("ready"));
+    vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new Error("quota");
+    });
+    let commit: CommitResult | undefined;
+    act(() => {
+      commit = result.current.commitCards((current) => [...current, extraCard]);
+    });
+    expect(commit).toEqual({ status: "failed", reason: "write_failed" });
+  });
+
+  it("deletes one card, and reports a card that is already gone as changed", async () => {
+    const { result } = renderHook(() => usePreferenceCards());
+    await waitFor(() => expect(result.current.state.status).toBe("ready"));
+    let commit: CommitResult | undefined;
+    act(() => {
+      commit = result.current.deleteCard("sample-priya-card");
+    });
+    expect(commit).toEqual({ status: "saved", cards: [] });
+    act(() => {
+      commit = result.current.deleteCard("sample-priya-card");
+    });
+    expect(commit).toEqual({ status: "changed" });
   });
 
   it("re-reads when another tab changes the saved cards", async () => {

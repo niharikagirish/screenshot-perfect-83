@@ -9,12 +9,15 @@ import { cn } from "@/lib/utils";
 export function ScreenHeading({
   children,
   className,
+  id,
 }: {
   children: ReactNode;
   className?: string;
+  id?: string;
 }) {
   return (
     <h1
+      id={id}
       tabIndex={-1}
       data-screen-heading=""
       className={cn(

@@ -19,6 +19,7 @@ import { searchForView } from "@/lib/app-navigation";
 import type { StorageCorruptionReason } from "@/lib/preference-storage";
 import { cn } from "@/lib/utils";
 
+import { useApp } from "../app-context";
 import { ScreenHeading } from "../screen-heading";
 import { actionClass, surfaceClass } from "../styles";
 
@@ -41,9 +42,9 @@ function StatusIcon({
       aria-hidden="true"
       className={cn(
         "inline-flex size-14 items-center justify-center rounded-2xl [&_svg]:size-6",
-        tone === "danger" && "bg-destructive/10 text-destructive",
+        tone === "danger" && "bg-alert-surface text-alert",
         tone === "neutral" && "bg-secondary text-muted-foreground",
-        tone === "ok" && "bg-accent text-accent-foreground",
+        tone === "ok" && "bg-success-surface text-success",
       )}
     >
       {children}
@@ -71,7 +72,7 @@ const OUTCOME_ANNOUNCEMENTS: Record<RecoveryResult["status"], string> = {
 /** Not a live region: the outcome is announced by the screen's persistent status region. */
 function ResetFailure({ result }: { result: RecoveryFailure }) {
   return (
-    <div className="rounded-2xl border border-destructive/40 bg-card p-4 text-sm">
+    <div className="rounded-xl bg-alert-surface p-4 text-sm">
       <p className="font-semibold text-destructive">That didn't work</p>
       <p className="mt-1 leading-relaxed text-muted-foreground">
         {FAILURE_MESSAGES[result.reason]}
@@ -100,7 +101,8 @@ function RecoveryOutcome({ children }: { children: ReactNode }) {
  * Explains a storage problem and offers the only recovery action: a customer-confirmed
  * backup and reset. Nothing is changed without that confirmation.
  */
-export function StorageRecoveryScreen({ cards }: { cards: UsePreferenceCards }) {
+export function StorageRecoveryScreen() {
+  const { cards } = useApp();
   const [result, setResult] = useState<RecoveryResult | null>(null);
 
   return (
@@ -133,7 +135,7 @@ function RecoveryContent({
         </StatusIcon>
         <div>
           <ScreenHeading>You're starting fresh</ScreenHeading>
-          <p className="mt-2 text-[0.9375rem] leading-relaxed text-muted-foreground">
+          <p className="mt-2 text-base leading-relaxed text-muted-foreground">
             {result.backupKey !== null
               ? "Your old data was copied to a backup in this browser before the list was cleared."
               : "There was no old data to back up. Your list is now empty."}
@@ -162,7 +164,7 @@ function RecoveryContent({
         </StatusIcon>
         <div>
           <ScreenHeading>Your saved data is readable again</ScreenHeading>
-          <p className="mt-2 text-[0.9375rem] leading-relaxed text-muted-foreground">
+          <p className="mt-2 text-base leading-relaxed text-muted-foreground">
             No reset was needed, and nothing was backed up or cleared. It may have been fixed in
             another tab.
           </p>
@@ -193,11 +195,11 @@ function RecoveryContent({
         </StatusIcon>
         <div>
           <ScreenHeading>Saving isn't available in this browser</ScreenHeading>
-          <p className="mt-2 text-[0.9375rem] leading-relaxed text-muted-foreground">
+          <p className="mt-2 text-base leading-relaxed text-muted-foreground">
             This browser isn't letting the prototype store anything. This can happen in some private
             browsing modes or when storage is turned off.
           </p>
-          <p className="mt-3 text-[0.9375rem] leading-relaxed text-muted-foreground">
+          <p className="mt-3 text-base leading-relaxed text-muted-foreground">
             You can still look around, but cards can't be saved on this device. Nothing is ever
             stored anywhere else.
           </p>
@@ -217,7 +219,7 @@ function RecoveryContent({
         </StatusIcon>
         <div>
           <ScreenHeading>Your saved data is fine</ScreenHeading>
-          <p className="mt-2 text-[0.9375rem] leading-relaxed text-muted-foreground">
+          <p className="mt-2 text-base leading-relaxed text-muted-foreground">
             Your saved cards can be read. There's nothing to fix.
           </p>
         </div>
@@ -239,12 +241,12 @@ function RecoveryContent({
       </StatusIcon>
       <div>
         <ScreenHeading>We couldn't read your saved cards</ScreenHeading>
-        <p className="mt-2 text-[0.9375rem] leading-relaxed text-muted-foreground">
+        <p className="mt-2 text-base leading-relaxed text-muted-foreground">
           {CORRUPTION_EXPLANATIONS[state.reason]}
         </p>
       </div>
 
-      <div className={cn(surfaceClass, "space-y-3 p-5 text-[0.9375rem] leading-relaxed")}>
+      <div className={cn(surfaceClass, "space-y-3 p-5 text-base leading-relaxed")}>
         <p>
           <span className="font-semibold">Nothing has been deleted.</span>{" "}
           <span className="text-muted-foreground">

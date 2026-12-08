@@ -16,6 +16,8 @@ export interface PreferenceItem {
   label: string;
   quote: string;
   source: PreferenceSource;
+  /** True for something the customer does not want ("Avoid strong pressure"). */
+  avoid?: boolean;
 }
 
 /**
@@ -44,8 +46,14 @@ export interface SampleProfessional {
   rating: number;
   tags: string[];
   isPreferred: boolean;
+  /** The next free sample slot. When unavailable this Saturday, the first one after it. */
   availability: string;
   availabilityStatus: "available" | "unavailable";
+  /**
+   * The slot this Saturday, used only when a developer previews this professional as
+   * available with the `avail=available` URL parameter. Customers never see a switch.
+   */
+  saturdaySlot?: string;
 }
 
 export const CUSTOMER = {
@@ -61,8 +69,9 @@ export const SAMPLE_PROFESSIONALS: SampleProfessional[] = [
     rating: 4.9,
     tags: ["medium pressure", "fragrance-free oil", "feet first", "Swedish"],
     isPreferred: true,
-    availability: "Tuesday 8 December · 10:00 AM",
+    availability: "Monday 14 December · 10:00 AM",
     availabilityStatus: "unavailable",
+    saturdaySlot: "Saturday 12 December · 10:00 AM",
   },
   {
     id: "rahul",
@@ -216,29 +225,47 @@ export const SAMPLE_PROFESSIONALS: SampleProfessional[] = [
   },
 ];
 
+export interface PastBooking {
+  id: string;
+  category: ServiceCategory;
+  service: string;
+  /** The professional who did this synthetic visit, or null when none was recorded. */
+  professionalId: string | null;
+  /** The synthetic visit date. */
+  when: string;
+}
+
 export const PAST_BOOKINGS = [
   {
     id: "booking-spa",
     category: "Spa" as const,
     service: "Swedish massage",
     professionalId: "priya",
-    when: "Completed today",
+    when: "Tuesday 8 December",
   },
   {
     id: "booking-grooming",
     category: "Men's grooming" as const,
     service: "Men's grooming",
     professionalId: "rahul",
-    when: "3 weeks ago",
+    when: "Tuesday 17 November",
   },
   {
     id: "booking-bathroom",
     category: "Bathroom cleaning" as const,
     service: "Bathroom cleaning",
     professionalId: "sunita",
-    when: "1 month ago",
+    when: "Sunday 8 November",
   },
-];
+  {
+    // A repeat customer without a preferred professional: the card must work on its own.
+    id: "booking-kitchen",
+    category: "Kitchen cleaning" as const,
+    service: "Kitchen deep clean",
+    professionalId: null,
+    when: "Thursday 8 October",
+  },
+] as const satisfies readonly PastBooking[];
 
 export const INITIAL_PREFERENCE_CARDS: PreferenceCard[] = [
   {

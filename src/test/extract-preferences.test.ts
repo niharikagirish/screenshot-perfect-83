@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { DEMO_SAMPLES, findDemoSample } from "@/data/demo-responses";
-import { EVALUATION_CASES } from "@/data/sample";
+import { EXAMPLE_PHRASES } from "@/data/example-phrases";
+import { EVALUATION_CASES, type ServiceCategory } from "@/data/sample";
 import {
   MAX_MESSAGE_LENGTH,
   type AiFailureReason,
@@ -11,20 +11,23 @@ import {
 } from "@/lib/extraction-contract";
 import { runExtraction, type ExtractionDeps } from "@/lib/extract-preferences";
 
+import { scriptedAnswer } from "./scripted-model";
+
 const SPA_MESSAGE = "Medium pressure worked well, and I liked that you started with my feet.";
+const SPA_EXAMPLE = EXAMPLE_PHRASES.Spa[0] ?? "";
 
 function aiReturning(output: unknown) {
   const callModel = vi.fn(async (_request: ExtractionRequest): Promise<ModelCallOutcome> => ({
     ok: true,
     output,
   }));
-  const deps: ExtractionDeps = { mode: "ai", callModel };
+  const deps: ExtractionDeps = { callModel };
   return { deps, callModel };
 }
 
 function aiFailing(outcome: ModelCallOutcome) {
   const callModel = vi.fn(async (_request: ExtractionRequest) => outcome);
-  const deps: ExtractionDeps = { mode: "ai", callModel };
+  const deps: ExtractionDeps = { callModel };
   return { deps, callModel };
 }
 
@@ -246,7 +249,7 @@ describe("runExtraction: AI results", () => {
   });
 });
 
-describe("runExtraction: AI errors never become demo responses", () => {
+describe("runExtraction: AI errors never become a card", () => {
   const failures: [AiFailureReason, boolean][] = [
     ["not_configured", false],
     ["network", true],
@@ -259,14 +262,13 @@ describe("runExtraction: AI errors never become demo responses", () => {
   ];
 
   it.each(failures)(
-    "returns ai_unavailable (%s) even for an exact demo sample phrase",
+    "returns ai_unavailable (%s) even for an example phrase",
     async (failure, retryable) => {
       const { deps } = aiFailing({ ok: false, failure, retryable });
 
-      // SPA_MESSAGE is a predefined demo sample: it must still not produce a demo result.
-      expect(findDemoSample(SPA_MESSAGE, "Spa")).not.toBeNull();
+      // There is no fallback: an example phrase gets no prepared card.
       expect(
-        await runExtraction({ message: SPA_MESSAGE, rating: 5, categoryHint: "Spa" }, deps),
+        await runExtraction({ message: SPA_EXAMPLE, rating: 5, categoryHint: "Spa" }, deps),
       ).toEqual({
         status: "ai_unavailable",
         mode: "ai",
@@ -277,10 +279,7 @@ describe("runExtraction: AI errors never become demo responses", () => {
   );
 
   it("treats an unexpected throw as ai_unavailable", async () => {
-    const deps: ExtractionDeps = {
-      mode: "ai",
-      callModel: () => Promise.reject(new Error("boom")),
-    };
+    const deps: ExtractionDeps = { callModel: () => Promise.reject(new Error("boom")) };
 
     expect(
       await runExtraction({ message: SPA_MESSAGE, rating: 5, categoryHint: "Spa" }, deps),
@@ -304,91 +303,95 @@ describe("runExtraction: AI errors never become demo responses", () => {
   });
 });
 
-describe("runExtraction: demo mode", () => {
-  const demo: ExtractionDeps = { mode: "demo" };
-
-  it("has a predefined sample for every evaluation case", () => {
-    expect(DEMO_SAMPLES.map((sample) => sample.id)).toEqual(
-      EVALUATION_CASES.map((testCase) => testCase.id),
-    );
-  });
-
-  it.each(EVALUATION_CASES.map((testCase) => [testCase.id, testCase] as const))(
-    "reaches the expected route and quotes for %s",
-    async (_id, testCase) => {
-      const result = await runExtraction(
-        { message: testCase.message, rating: 5, categoryHint: testCase.categoryHint },
-        demo,
-      );
-
-      expect(result.status).toBe("ok");
-      if (result.status !== "ok") return;
-      expect(result.mode).toBe("demo");
-      expect(result.route).toBe(testCase.expectedRoute);
-      const expectedQuotes = testCase.expectedRoute === "card" ? testCase.expectedQuotes : [];
-      expect(result.preferences.map((preference) => preference.quote)).toEqual(expectedQuotes);
-      expect(result.decidedBy).not.toBe("ai_model");
-    },
-  );
-
-  it("labels sample answers as demo samples, not AI output", async () => {
-    const result = await runExtraction(
-      { message: SPA_MESSAGE, rating: 5, categoryHint: "Spa" },
-      demo,
-    );
-    expect(result).toMatchObject({
-      status: "ok",
-      mode: "demo",
-      decidedBy: "demo_sample",
-      route: "card",
-    });
-  });
-
-  it("gives timing and frequency quotes their own kinds", async () => {
-    const result = await runExtraction(
-      {
-        message: "Saturday mornings work best, about every four weeks.",
-        rating: null,
-        categoryHint: "Spa",
-      },
-      demo,
-    );
-    expect(result).toMatchObject({
-      route: "card",
-      preferences: [
-        { kind: "timing", quote: "Saturday mornings" },
-        { kind: "frequency", quote: "every four weeks" },
-      ],
-    });
-  });
+describe("runExtraction: the brief's inputs with the scripted test model", () => {
+  // SCRIPTED fixture answers (src/test/scripted-model.ts), not the live model: these
+  // check that each expected answer survives validation and grounding unchanged, and
+  // that complaints and vague words never become a card.
+  const scripted = (categoryHint: ServiceCategory) => {
+    const callModel = vi.fn(async (request: ExtractionRequest) => ({
+      ok: true as const,
+      output: scriptedAnswer(request.message, request.categoryHint),
+    }));
+    return {
+      callModel,
+      run: (message: string) => runExtraction({ message, rating: 5, categoryHint }, { callModel }),
+    };
+  };
 
   it.each([
-    ["unknown text", "Please use lavender oil.", "Spa"],
     [
-      "a near-miss of a sample phrase",
-      "medium pressure worked well, and I liked that you started with my feet.",
+      "I prefer medium pressure and fragrance-free products.",
       "Spa",
+      ["Medium pressure", "Fragrance-free products"],
     ],
-    ["a sample phrase with the wrong category", SPA_MESSAGE, "Men's grooming"],
-  ] as const)(
-    "returns demo_unsupported for %s, without guessing",
-    async (_label, message, categoryHint) => {
-      expect(await runExtraction({ message, rating: 5, categoryHint }, demo)).toEqual({
-        status: "demo_unsupported",
-        mode: "demo",
+    [
+      "Please avoid strong pressure and scented oils.",
+      "Spa",
+      ["Avoid strong pressure", "Avoid scented oils"],
+    ],
+    ["I like a quiet room and a gentle massage.", "Spa", ["Quiet room", "Gentle massage"]],
+    [
+      "Please use warm towels, avoid strong fragrances and ask before changing the pressure.",
+      "Spa",
+      ["Warm towels", "Avoid strong fragrances", "Ask before changing the pressure"],
+    ],
+    [
+      "I prefer a short haircut with no styling products.",
+      "Men's grooming",
+      ["Short haircut", "Avoid styling products"],
+    ],
+  ] as const)("%j becomes a card: %j", async (message, category, labels) => {
+    const { run, callModel } = scripted(category);
+    const result = await run(message);
+    expect(callModel).toHaveBeenCalledTimes(1);
+    expect(result).toMatchObject({
+      status: "ok",
+      mode: "ai",
+      decidedBy: "ai_model",
+      route: "card",
+    });
+    if (result.status !== "ok") return;
+    expect(result.preferences.map((item) => item.label)).toEqual(labels);
+    for (const item of result.preferences) expect(message).toContain(item.quote);
+  });
+
+  it.each(["Good experience.", "I liked the massage, but the room was noisy."])(
+    "asks for more detail for %j and invents nothing",
+    async (message) => {
+      const { run } = scripted("Spa");
+      expect(await run(message)).toMatchObject({
+        status: "ok",
+        route: "no_preferences",
+        preferences: [],
       });
     },
   );
 
-  it("applies the rating rule before looking up a sample", async () => {
-    expect(
-      await runExtraction({ message: SPA_MESSAGE, rating: 2, categoryHint: "Spa" }, demo),
-    ).toMatchObject({
+  it("routes 'arrived late and damaged my sofa' to safety before the model is asked", async () => {
+    const { run, callModel } = scripted("Spa");
+    expect(await run("The professional arrived late and damaged my sofa.")).toMatchObject({
       status: "ok",
-      mode: "demo",
-      decidedBy: "rating",
       route: "safety",
+      decidedBy: "complaint_signal",
+      preferences: [],
     });
+    expect(callModel).not.toHaveBeenCalled();
+  });
+
+  it("grounds every example phrase's scripted answer in full", async () => {
+    for (const [category, phrases] of Object.entries(EXAMPLE_PHRASES) as [
+      ServiceCategory,
+      readonly string[],
+    ][]) {
+      for (const phrase of phrases) {
+        const answer = scriptedAnswer(phrase, category) as ModelExtraction;
+        if (answer.preferences.length === 0) continue;
+        const result = await scripted(category).run(phrase);
+        expect(result).toMatchObject({ status: "ok", route: "card" });
+        if (result.status === "ok")
+          expect(result.preferences).toHaveLength(answer.preferences.length);
+      }
+    }
   });
 });
 
@@ -478,5 +481,80 @@ describe("runExtraction: contradictory complaint output and category checks", ()
         deps,
       ),
     ).toMatchObject({ status: "ok", route: "out_of_scope", preferences: [] });
+  });
+});
+
+describe("runExtraction: avoid instructions and vague words", () => {
+  it("keeps an avoid quote only when the customer negated it", async () => {
+    const { deps } = aiReturning({
+      category: "Spa",
+      isComplaint: false,
+      complaintQuote: "",
+      preferences: [
+        { kind: "avoid", quote: "strong pressure" },
+        { kind: "avoid", quote: "gentle pressure" },
+        { kind: "preference", quote: "gentle pressure" },
+      ],
+    });
+    const result = await runExtraction(
+      {
+        message: "I don't like strong pressure. Please use gentle pressure.",
+        rating: 5,
+        categoryHint: "Spa",
+      },
+      deps,
+    );
+    expect(result).toMatchObject({
+      status: "ok",
+      route: "card",
+      preferences: [
+        { kind: "avoid", quote: "strong pressure", label: "Avoid strong pressure" },
+        { kind: "preference", quote: "gentle pressure", label: "Gentle pressure" },
+      ],
+    });
+  });
+
+  it("asks for more detail when nothing actionable is found", async () => {
+    const { deps } = aiReturning({
+      category: "Spa",
+      isComplaint: false,
+      complaintQuote: "",
+      preferences: [],
+    });
+    expect(
+      await runExtraction({ message: "Good experience.", rating: 5, categoryHint: "Spa" }, deps),
+    ).toMatchObject({ status: "ok", route: "no_preferences", preferences: [] });
+  });
+
+  it("does not treat a negative preference or 'quiet' as a complaint before the model", async () => {
+    for (const message of [
+      "I don't like strong pressure. Please use gentle pressure.",
+      "Avoid scented products.",
+      "She was calm and kind, and the room was nice and quiet.",
+    ]) {
+      const { deps, callModel } = aiReturning({
+        category: "Spa",
+        isComplaint: false,
+        complaintQuote: "",
+        preferences: [],
+      });
+      await runExtraction({ message, rating: 5, categoryHint: "Spa" }, deps);
+      expect(callModel).toHaveBeenCalledTimes(1);
+    }
+  });
+
+  it("routes a genuine complaint to safety without asking the model", async () => {
+    const { deps, callModel } = aiReturning({});
+    expect(
+      await runExtraction(
+        {
+          message: "The professional arrived late and damaged my sofa.",
+          rating: 5,
+          categoryHint: "Spa",
+        },
+        deps,
+      ),
+    ).toMatchObject({ status: "ok", route: "safety", decidedBy: "complaint_signal" });
+    expect(callModel).not.toHaveBeenCalled();
   });
 });

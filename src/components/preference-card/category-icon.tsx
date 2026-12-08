@@ -20,7 +20,7 @@ const CATEGORY_ICONS: Record<ServiceCategory, LucideIcon> = {
   "Regular home cleaning": House,
 };
 
-/** A decorative category icon in a soft teal tile. The category name is always shown as text beside it. */
+/** A decorative category icon in a lavender tile. The category name is always shown as text beside it. */
 export function CategoryIcon({
   category,
   className,

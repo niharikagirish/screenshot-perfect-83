@@ -51,14 +51,43 @@ describe("isAiConfigured", () => {
 
 describe("callPreferenceModel", () => {
   let consoleError: ReturnType<typeof vi.spyOn>;
+  let consoleInfo: ReturnType<typeof vi.spyOn>;
 
   beforeEach(() => {
     mockedGenerate.mockReset();
+    // A placeholder, never a real key: the SDK itself is mocked.
+    vi.stubEnv("LOVABLE_API_KEY", "test-placeholder");
     consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
+    consoleInfo = vi.spyOn(console, "info").mockImplementation(() => {});
   });
 
   afterEach(() => {
+    vi.unstubAllEnvs();
     consoleError.mockRestore();
+    consoleInfo.mockRestore();
+  });
+
+  it("uses the low-cost flash-lite model by default", () => {
+    expect(DEFAULT_PREFERENCE_MODEL).toBe("google/gemini-3.1-flash-lite");
+  });
+
+  it("without LOVABLE_API_KEY, reports not_configured and never calls the gateway", async () => {
+    vi.stubEnv("LOVABLE_API_KEY", "");
+    expect(await callPreferenceModel(request)).toEqual({
+      ok: false,
+      failure: "not_configured",
+      retryable: false,
+    });
+    expect(mockedGenerate).not.toHaveBeenCalled();
+    expect(JSON.stringify(consoleError.mock.calls)).toContain("LOVABLE_API_KEY is missing");
+  });
+
+  it("logs each answered call with the model and timing only", async () => {
+    mockedGenerate.mockResolvedValue(completionWith("{}"));
+    await callPreferenceModel(request);
+    const logged = JSON.stringify(consoleInfo.mock.calls);
+    expect(logged).toContain("model=google/gemini-3.1-flash-lite");
+    expect(logged).not.toContain("Medium pressure");
   });
 
   it("calls the default model at temperature 0 with a strict JSON schema and no rating", async () => {
@@ -81,11 +110,23 @@ describe("callPreferenceModel", () => {
     expect(options?.signal).toBeInstanceOf(AbortSignal);
   });
 
+  it("asks for avoid instructions and only real complaints", async () => {
+    mockedGenerate.mockResolvedValue(completionWith('{"ok":1}'));
+    await callPreferenceModel(request);
+    const [payload] = mockedGenerate.mock.calls[0] ?? [];
+    const schema = JSON.stringify(payload?.response_format);
+    expect(schema).toContain('"enum":["preference","avoid","timing","frequency"]');
+    const system = JSON.stringify(payload?.messages?.[0]);
+    expect(system).toContain("'avoid'");
+    expect(system).toContain("is a preference, not a complaint");
+    expect(system).toContain("return an empty list");
+  });
+
   it("uses an overriding model when given", async () => {
     mockedGenerate.mockResolvedValue(completionWith("{}"));
-    await callPreferenceModel(request, { model: "google/gemini-3.1-flash-lite" });
+    await callPreferenceModel(request, { model: "google/gemini-3.8-flash" });
     expect(mockedGenerate.mock.calls[0]?.[0]).toMatchObject({
-      model: "google/gemini-3.1-flash-lite",
+      model: "google/gemini-3.8-flash",
     });
   });
 
