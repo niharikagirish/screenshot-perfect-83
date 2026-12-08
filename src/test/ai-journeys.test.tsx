@@ -2,10 +2,10 @@ import { fireEvent, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { examplesFor } from "@/data/example-phrases";
-import { INITIAL_PREFERENCE_CARDS } from "@/data/sample";
 import type { ExtractionResult } from "@/lib/extraction-contract";
 import { STORAGE_KEY, loadPreferenceCards } from "@/lib/preference-storage";
 
+import { PRIYA_CARD } from "./fixtures";
 import { aiExtract, renderApp } from "./render-app";
 
 // SCRIPTED model (no network): each test supplies the model's answer, and every rule
@@ -196,13 +196,13 @@ describe("Scripted model: any words go to the model", () => {
   });
 
   it("replaces the preferences on Priya's existing card with the new feedback", async () => {
-    window.localStorage.clear();
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ version: 2, cards: [PRIYA_CARD] }));
     await captureWith("Please bring a hot towel for the end.", () =>
       answer([{ kind: "preference", quote: "hot towel for the end" }]),
     );
     expect(await screen.findByText(SAVED_TEXT)).toBeInTheDocument();
     const [card] = storedCards();
-    expect(card?.id).toBe(INITIAL_PREFERENCE_CARDS[0]?.id);
+    expect(card?.id).toBe(PRIYA_CARD.id);
     expect(card?.preferredProfessional).toEqual({ id: "priya", name: "Priya" });
     expect(card?.category).toBe("Spa");
     expect(card?.preferences.map((item) => item.label)).toEqual(["Hot towel for the end"]);

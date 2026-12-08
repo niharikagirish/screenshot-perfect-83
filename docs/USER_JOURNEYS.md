@@ -12,7 +12,7 @@ All screens live in the home route and are chosen by validated URL search parame
 
 ## Home
 
-"Preference Card MVP" and "Save preferences. Make repeat bookings personal.", then three white tiles, each with an icon and a purple **Explore journey →** link: Entry A, After service completion; Entry B, Book again; Entry C, Your professionals (labelled "Proposed feature"). Below them, a quiet **Reset demo** asks "Reset the demo?" and, on confirmation, restores the seeded cards, removes created cards, reverts edits, clears unfinished journeys and returns Home with "The demo was reset."
+"Preference Card" and "Tell us how you like it done.", a small note that the entry points represent different moments in the Urban Company app, brought together to make each journey easy to explore, then three white tiles, each with an icon and a purple **Explore journey →** link: Entry A, After service completion; Entry B, Book again; Entry C, Your professionals (a tiny "Proposed feature" label under the title). Below them, a quiet **Reset demo** asks "Reset the demo?" and, on confirmation, restores the seeded cards, removes created cards, reverts edits, clears unfinished journeys and returns Home with "The demo was reset."
 
 ## A. After a recent booking
 
@@ -45,7 +45,7 @@ Availability is worked out from the current moment and shown in Asia/Kolkata tim
 | 2b   | Best available                                   | No professional's name, profile or rating: "Earliest available: …" (the earliest across the service's other professionals) and **Book best available** → "Choose a time" → "Time selected" with "Service: Best available". |
 | 3    | Choose a time (`view=choose&who=…`)              | Date buttons, times underneath, the next available slot highlighted as "Next available" (not selected), "Selected: …" only after a choice, one **Continue** (disabled until a time is chosen).                             |
 | 4    | Time selected (`view=appointment&who=…&at=…`)    | Professional, service, date and time. "Prototype only. No appointment has been booked." **Done** (Home). A time that has passed shows "That time is no longer available" with **Choose another time**.                     |
-| 5a   | Someone like Priya, with a card (`view=matches`) | "Matched to your Preference Card.": Anita (3 of 4 preferences match) and Meena (2 of 4) for the seeded card, any "Doesn't fit: …" conflicts, next available slot and **Choose a time with …**.                             |
+| 5a   | Someone like Priya, with a card (`view=matches`) | "Matched to your Preference Card.": Anita (3 of 4 preferences match) and Meena (2 of 4) for a saved Priya card, any "Doesn't fit: …" conflicts, next available slot and **Choose a time with …**.                          |
 | 5b   | Find someone like Priya, no card                 | The existing AI capture about Priya → "Preference Card saved" → **Done** → Someone like Priya, with Anita and Meena matched to the new card.                                                                               |
 
 ## C. Your professionals (professional-oriented)

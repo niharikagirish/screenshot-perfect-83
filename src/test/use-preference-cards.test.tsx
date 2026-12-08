@@ -170,11 +170,11 @@ describe("usePreferenceCards", () => {
     await waitFor(() => expect(result.current.state.status).toBe("ready"));
     let commit: CommitResult | undefined;
     act(() => {
-      commit = result.current.deleteCard("sample-priya-card");
+      commit = result.current.deleteCard("sample-rahul-card");
     });
     expect(commit).toEqual({ status: "saved", cards: [] });
     act(() => {
-      commit = result.current.deleteCard("sample-priya-card");
+      commit = result.current.deleteCard("sample-rahul-card");
     });
     expect(commit).toEqual({ status: "changed" });
   });

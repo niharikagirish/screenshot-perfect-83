@@ -1,10 +1,12 @@
 import { Link } from "@tanstack/react-router";
+import { CircleCheck, CircleDashed } from "lucide-react";
 import type { ReactNode } from "react";
 
 import { Skeleton } from "@/components/ui/skeleton";
 import type { SampleProfessional } from "@/data/sample";
 import { useNow } from "@/hooks/use-now";
 import { searchForScreen, type BookingId, type Screen } from "@/lib/app-navigation";
+import { cardForProfessional } from "@/lib/card-draft";
 import { cn } from "@/lib/utils";
 
 import { useApp } from "../app-context";
@@ -71,6 +73,9 @@ function BookAgainDetail({ booking }: { booking: Booking }) {
       </div>
 
       <ProfessionalOption label="Your previous professional" professional={previous} highlighted>
+        {state.status === "ready" ? (
+          <CardStatus saved={cardForProfessional(state.cards, previous.id) !== null} />
+        ) : null}
         {unavailable ? (
           <>
             <p className="mt-2 text-lg leading-snug font-semibold">
@@ -149,6 +154,25 @@ function BookAgainDetail({ booking }: { booking: Booking }) {
         Prototype only · Nothing is booked.
       </p>
     </div>
+  );
+}
+
+/** Whether the previous professional has a saved Preference Card. */
+function CardStatus({ saved }: { saved: boolean }) {
+  return (
+    <p
+      className={cn(
+        "mt-2 flex items-center gap-1.5 text-base font-medium",
+        saved ? "text-success" : "text-muted-foreground",
+      )}
+    >
+      {saved ? (
+        <CircleCheck aria-hidden="true" className="size-5 shrink-0" />
+      ) : (
+        <CircleDashed aria-hidden="true" className="size-5 shrink-0" />
+      )}
+      {saved ? "Preference Card saved" : "No Preference Card saved"}
+    </p>
   );
 }
 

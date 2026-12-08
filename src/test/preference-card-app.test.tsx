@@ -17,7 +17,7 @@ describe("Preference Card app", () => {
   it("shows Home with the one-line prototype disclaimer", async () => {
     renderApp();
     expect(
-      await screen.findByRole("heading", { level: 1, name: "Preference Card MVP" }),
+      await screen.findByRole("heading", { level: 1, name: "Preference Card" }),
     ).toBeInTheDocument();
     expect(screen.getByText(FOOTER_DISCLAIMER)).toBeInTheDocument();
     expect(FOOTER_DISCLAIMER).toBe("Concept prototype · Not affiliated with UC");
@@ -38,7 +38,12 @@ describe("Preference Card app", () => {
     ]);
     // Each tile's purple action reads "Explore journey"; only Entry C is a proposed feature.
     for (const link of links) expect(link).toHaveTextContent("Explore journey");
-    expect(screen.getByText("Save preferences. Make repeat bookings personal.")).toBeVisible();
+    expect(screen.getByText("Tell us how you like it done.")).toBeVisible();
+    expect(
+      screen.getByText(
+        "These entry points represent different moments in the Urban Company app. They are brought together to make each journey easy to explore.",
+      ),
+    ).toBeVisible();
     const proposed = within(journeys).getAllByText("Proposed feature");
     expect(proposed).toHaveLength(1);
     expect(proposed[0]?.closest("li")).toHaveTextContent("Your professionals");
@@ -55,7 +60,7 @@ describe("Preference Card app", () => {
   it("falls back to Home for an unknown view", async () => {
     renderApp("/?view=unknown");
     expect(
-      await screen.findByRole("heading", { level: 1, name: "Preference Card MVP" }),
+      await screen.findByRole("heading", { level: 1, name: "Preference Card" }),
     ).toBeInTheDocument();
   });
 
@@ -66,18 +71,13 @@ describe("Preference Card app", () => {
     await waitFor(() => expect(heading).toHaveFocus());
     expect(router.state.location.search).toEqual({ view: "professionals" });
 
-    fireEvent.click(await screen.findByRole("link", { name: /Priya · Spa/ }));
-    const card = await screen.findByRole("article", { name: "Your spa preferences" });
+    fireEvent.click(await screen.findByRole("link", { name: /Rahul · Men's grooming/ }));
+    const card = await screen.findByRole("article", { name: "Your men's grooming preferences" });
     const chips = within(card).getByRole("list", { name: "Preferences" });
-    for (const label of [
-      "Medium pressure",
-      "Fragrance-free oil",
-      "Feet first",
-      "Swedish technique",
-    ]) {
+    for (const label of ["Skin fade", "Beard line-up", "Quick service", "Detailed finish"]) {
       expect(within(chips).getByText(label)).toBeInTheDocument();
     }
-    expect(within(card).getByText(/Preferred professional:/)).toHaveTextContent("Priya");
+    expect(within(card).getByText(/Preferred professional:/)).toHaveTextContent("Rahul");
     // Source quotes stay in the data but aren't shown.
     expect(within(card).queryByText("Where these came from")).toBeNull();
   });
@@ -89,14 +89,14 @@ describe("Preference Card app", () => {
 
     act(() => router.history.back());
     expect(
-      await screen.findByRole("heading", { level: 1, name: "Preference Card MVP" }),
+      await screen.findByRole("heading", { level: 1, name: "Preference Card" }),
     ).toBeInTheDocument();
 
     act(() => router.history.forward());
     await screen.findByRole("heading", { level: 1, name: "Book again" });
     fireEvent.click(screen.getByRole("link", { name: "Back to Home" }));
     expect(
-      await screen.findByRole("heading", { level: 1, name: "Preference Card MVP" }),
+      await screen.findByRole("heading", { level: 1, name: "Preference Card" }),
     ).toBeInTheDocument();
   });
 

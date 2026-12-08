@@ -30,7 +30,7 @@ Back to the [README](../README.md).
 ## Storage
 
 - `localStorage["preference-card:sample-v1"]` holds a JSON list of cards. Each card has a category, an optional professional and items `{ id, label, quote, source, avoid? }` (`source` is `ai` or `customer`).
-- The storage is seeded with Priya's Spa card on first run.
+- The storage is seeded with Rahul's Men's grooming card on first run; Priya starts with no card.
 - Each item is checked when it is read. Unreadable data is copied to `preference-card:corrupted-backup:*` before a confirmed reset.
 - A write that would replace a card that changed since it was read (for example, from another tab) is refused.
 - **Reset demo** (`resetDemoStorage`) removes every `preference-card:` key and writes the seeded cards again.

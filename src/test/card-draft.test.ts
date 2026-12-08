@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { INITIAL_PREFERENCE_CARDS, type PreferenceCard } from "@/data/sample";
+import type { PreferenceCard } from "@/data/sample";
 import {
   MAX_ADDED_PREFERENCES,
   applySavePlan,
@@ -12,6 +12,8 @@ import {
   type ReviewAction,
   type ReviewDraft,
 } from "@/lib/card-draft";
+
+import { PRIYA_CARD } from "./fixtures";
 import type { ExtractedPreferenceItem } from "@/lib/extraction-contract";
 
 function sequentialIds() {
@@ -54,7 +56,7 @@ function keepAll(draft: ReviewDraft): ReviewDraft {
   );
 }
 
-const sampleSpaCard = INITIAL_PREFERENCE_CARDS[0] as PreferenceCard;
+const sampleSpaCard: PreferenceCard = PRIYA_CARD;
 
 describe("createReviewDraft", () => {
   it("starts every grounded item undecided, with the professional link off", () => {

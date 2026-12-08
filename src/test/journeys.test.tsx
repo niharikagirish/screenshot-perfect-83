@@ -5,6 +5,7 @@ import { examplesFor } from "@/data/example-phrases";
 import { INITIAL_PREFERENCE_CARDS, type PreferenceCard } from "@/data/sample";
 import { STORAGE_KEY, loadPreferenceCards } from "@/lib/preference-storage";
 
+import { PRIYA_CARD } from "./fixtures";
 import { modelExtract, renderApp, scriptedExtract } from "./render-app";
 import { failingModel, scriptedAnswer } from "./scripted-model";
 
@@ -12,7 +13,7 @@ import { failingModel, scriptedAnswer } from "./scripted-model";
 // AI Gateway; every rule after the model runs for real. They are not live-AI evidence.
 vi.mock("@/lib/extract-preferences.functions", () => ({ extractPreferences: vi.fn() }));
 
-const HOME = "Preference Card MVP";
+const HOME = "Preference Card";
 /** A moment given as Asia/Kolkata wall-clock time (UTC+5:30) on a December 2026 day. */
 function kolkata(day: number, hours: number, minutes = 0): Date {
   return new Date(Date.UTC(2026, 11, day, hours, minutes) - 330 * 60_000);
@@ -222,7 +223,7 @@ describe("Entry A: after a recent booking", () => {
     writeAndBuild(FREE_TEXT);
     await heading(SAVED_TEXT);
     fireEvent.click(screen.getByRole("link", { name: "Done" }));
-    await screen.findByText(HOME);
+    await heading(HOME);
   });
 
   it("sends typed words and a tapped example through the same AI call", async () => {
@@ -384,7 +385,7 @@ describe("New feedback replaces the card's preferences", () => {
   const NEW_FEEDBACK = "I prefer light pressure and please avoid scented oils.";
 
   it("replaces Priya's old preferences, keeping avoid items and every other card", async () => {
-    const priya = at(INITIAL_PREFERENCE_CARDS, 0);
+    const priya = PRIYA_CARD;
     storeCards([priya, RAHUL_CARD, SUNITA_CARD]);
     renderApp("/?view=booking&booking=booking-spa");
     await toCapture();
@@ -408,6 +409,7 @@ describe("New feedback replaces the card's preferences", () => {
   });
 
   it("never shows a chip twice when the same feedback is given again", async () => {
+    storeCards([PRIYA_CARD]);
     renderApp("/?view=booking&booking=booking-spa");
     await toCapture();
     tapExampleAndBuild();
@@ -569,6 +571,55 @@ describe("Entry B: book again (service-oriented)", () => {
     for (const row of rows) expect(row).toHaveTextContent(/\d of \d preferences match/);
   });
 
+  it("shows which previous professionals have a Preference Card saved", async () => {
+    renderApp("/?view=book-again&booking=booking-spa");
+    await heading("Swedish massage");
+    expect(
+      await within(option("Your previous professional", "Priya")).findByText(
+        "No Preference Card saved",
+      ),
+    ).toBeVisible();
+    renderAgain("/?view=book-again&booking=booking-grooming");
+    await heading("Men's grooming");
+    expect(
+      await within(option("Your previous professional", "Rahul")).findByText(
+        "Preference Card saved",
+      ),
+    ).toBeVisible();
+  });
+
+  it("with the demo's saved card, Find someone like Rahul goes straight to Arjun and Dev", async () => {
+    renderApp("/?view=book-again&booking=booking-grooming");
+    fireEvent.click(await screen.findByRole("link", { name: "Find someone like Rahul" }));
+    await heading("Someone like Rahul");
+    const rows = within(
+      screen.getByRole("region", { name: "Matching professionals" }),
+    ).getAllByRole("listitem");
+    expect(rows).toHaveLength(2);
+    expect(at(rows, 0)).toHaveTextContent("Arjun");
+    expect(at(rows, 0)).toHaveTextContent("2 of 4 preferences match");
+    expect(at(rows, 1)).toHaveTextContent("Dev");
+    expect(at(rows, 1)).toHaveTextContent("2 of 4 preferences match");
+    expect(storedCards()).toEqual(INITIAL_PREFERENCE_CARDS);
+  });
+
+  it("without a card, Find someone like Priya opens card creation; Anita and Meena only after the save", async () => {
+    const router = renderApp("/?view=book-again&booking=booking-spa");
+    fireEvent.click(await screen.findByRole("link", { name: "Find someone like Priya" }));
+    await heading(CAPTURE_HEADING);
+    expect(screen.queryByText(/Anita|Meena/)).toBeNull();
+    expect(storedCards()).toEqual(INITIAL_PREFERENCE_CARDS);
+    tapExampleAndBuild();
+    await heading(SAVED_TEXT);
+    expect(screen.queryByText(/Anita|Meena/)).toBeNull();
+    expect(storedCards().some((card) => card.preferredProfessional?.id === "priya")).toBe(true);
+    fireEvent.click(screen.getByRole("link", { name: "Done" }));
+    await heading("Someone like Priya");
+    expect(router.state.location.search).toMatchObject({ view: "matches", booking: "booking-spa" });
+    expect(screen.getByText("Anita")).toBeInTheDocument();
+    expect(screen.getByText("Meena")).toBeInTheDocument();
+  });
+
   it("with Rahul's card, Find someone like Rahul goes straight to the matches", async () => {
     storeCards([RAHUL_CARD]);
     renderApp("/?view=book-again&booking=booking-grooming");
@@ -682,6 +733,7 @@ describe("Entry B: book again (service-oriented)", () => {
   });
 
   it("with Priya's card, Find someone like Priya shows Anita and Meena with genuine matches", async () => {
+    storeCards([PRIYA_CARD]);
     renderApp("/?view=book-again&booking=booking-spa");
     fireEvent.click(await screen.findByRole("link", { name: "Find someone like Priya" }));
     await heading("Someone like Priya");
@@ -703,7 +755,7 @@ describe("Entry B: book again (service-oriented)", () => {
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
     await heading("Time selected");
     expect(screen.getByRole("status")).toHaveTextContent("No appointment has been booked");
-    expect(storedCards()).toEqual(INITIAL_PREFERENCE_CARDS);
+    expect(storedCards()).toEqual([PRIYA_CARD]);
   });
 
   it("without a card, creates one with the AI flow, saves it, then shows Anita and Meena", async () => {
@@ -751,6 +803,7 @@ describe("Entry B: book again (service-oriented)", () => {
   });
 
   it("keeps the next slot the same on every screen", async () => {
+    storeCards([PRIYA_CARD]);
     renderApp("/?view=book-again&booking=booking-spa");
     await heading("Swedish massage");
     await waitFor(() =>
@@ -783,6 +836,7 @@ describe("Entry B: book again (service-oriented)", () => {
   });
 
   it("supports browser Back", async () => {
+    storeCards([PRIYA_CARD]);
     const router = renderApp("/?view=book-again");
     fireEvent.click(await screen.findByRole("link", { name: /Swedish massage/ }));
     await heading("Swedish massage");
@@ -802,11 +856,12 @@ describe("Entry C: your professionals (professional-oriented)", () => {
   it("lists Priya, Rahul and Sunita with their services and whether they have a card", async () => {
     renderApp("/?view=professionals");
     await heading("Your professionals");
+    // The demo starts with Rahul's card only.
     expect(await screen.findByRole("link", { name: /Priya · Spa/ })).toHaveTextContent(
-      "Preference card saved",
+      "No card yet",
     );
     expect(screen.getByRole("link", { name: /Rahul · Men's grooming/ })).toHaveTextContent(
-      "No card yet",
+      "Preference card saved",
     );
     expect(screen.getByRole("link", { name: /Sunita · Bathroom cleaning/ })).toHaveTextContent(
       "No card yet",
@@ -884,6 +939,7 @@ describe("Entry C: your professionals (professional-oriented)", () => {
   });
 
   it("shows Priya unavailable with her next slot in one line and two actions", async () => {
+    storeCards([PRIYA_CARD]);
     renderApp("/?view=professional&pro=priya");
     await heading("Priya");
     expect(await screen.findByText("Priya isn't available right now.")).toBeVisible();
@@ -925,6 +981,7 @@ describe("Entry C: your professionals (professional-oriented)", () => {
   });
 
   it("edits Priya's card inline: change, remove and add, then save explicitly", async () => {
+    storeCards([PRIYA_CARD]);
     renderApp("/?view=professional&pro=priya");
     await heading("Priya");
     fireEvent.click(await screen.findByRole("button", { name: "Edit card" }));
@@ -938,7 +995,7 @@ describe("Entry C: your professionals (professional-oriented)", () => {
     });
     fireEvent.click(screen.getByRole("button", { name: "Add" }));
     // Nothing is saved until the customer says so.
-    expect(storedCards()).toEqual(INITIAL_PREFERENCE_CARDS);
+    expect(storedCards()).toEqual([PRIYA_CARD]);
     fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
 
     expect(await screen.findByText("Changes saved")).toBeInTheDocument();
@@ -951,7 +1008,7 @@ describe("Entry C: your professionals (professional-oriented)", () => {
     const cards = storedCards();
     expect(cards).toHaveLength(1);
     const edited = at(cards, 0);
-    const sample = at(INITIAL_PREFERENCE_CARDS, 0);
+    const sample = PRIYA_CARD;
     expect(edited.id).toBe(sample.id);
     expect(edited.preferredProfessional).toEqual({ id: "priya", name: "Priya" });
     expect(edited.preferences[1]).toEqual(sample.preferences[1]);
@@ -960,6 +1017,7 @@ describe("Entry C: your professionals (professional-oriented)", () => {
   });
 
   it("leaves the card as it was on Cancel, and won't save an empty card", async () => {
+    storeCards([PRIYA_CARD]);
     renderApp("/?view=professional&pro=priya");
     await heading("Priya");
     fireEvent.click(await screen.findByRole("button", { name: "Edit card" }));
@@ -967,10 +1025,10 @@ describe("Entry C: your professionals (professional-oriented)", () => {
       fireEvent.click(screen.getByRole("button", { name: `Remove ${name}` }));
     fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
     expect(await screen.findByText("Keep at least one preference on the card.")).toBeVisible();
-    expect(storedCards()).toEqual(INITIAL_PREFERENCE_CARDS);
+    expect(storedCards()).toEqual([PRIYA_CARD]);
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
     expect(chipsOf("Your spa preferences")).toHaveLength(4);
-    expect(storedCards()).toEqual(INITIAL_PREFERENCE_CARDS);
+    expect(storedCards()).toEqual([PRIYA_CARD]);
   });
 });
 
@@ -979,7 +1037,7 @@ describe("Deleting a professional's card", () => {
   afterEach(() => window.localStorage.clear());
 
   it("deletes only Rahul's card after confirmation; Priya and Sunita are untouched", async () => {
-    const priya = at(INITIAL_PREFERENCE_CARDS, 0);
+    const priya = PRIYA_CARD;
     storeCards([priya, RAHUL_CARD, SUNITA_CARD]);
     renderApp("/?view=professional&pro=rahul");
     await heading("Rahul");
@@ -1016,7 +1074,7 @@ describe("Deleting a professional's card", () => {
   });
 
   it("deletes from inside the editor too", async () => {
-    storeCards([at(INITIAL_PREFERENCE_CARDS, 0), SUNITA_CARD]);
+    storeCards([PRIYA_CARD, SUNITA_CARD]);
     renderApp("/?view=professional&pro=sunita");
     await heading("Sunita");
     fireEvent.click(await screen.findByRole("button", { name: "Edit card" }));
@@ -1026,11 +1084,11 @@ describe("Deleting a professional's card", () => {
     expect(screen.getByRole("link", { name: /Sunita · Bathroom cleaning/ })).toHaveTextContent(
       "No card yet",
     );
-    expect(storedCards()).toEqual([at(INITIAL_PREFERENCE_CARDS, 0)]);
+    expect(storedCards()).toEqual([PRIYA_CARD]);
   });
 
   it("deletes Priya's card without changing Rahul's or Sunita's; Find someone like Priya then asks for a card", async () => {
-    storeCards([at(INITIAL_PREFERENCE_CARDS, 0), RAHUL_CARD, SUNITA_CARD]);
+    storeCards([PRIYA_CARD, RAHUL_CARD, SUNITA_CARD]);
     renderApp("/?view=professional&pro=priya");
     await heading("Priya");
     fireEvent.click(await screen.findByRole("button", { name: "Delete Priya's card" }));
@@ -1085,11 +1143,12 @@ describe("Reset demo", () => {
 
     // After a refresh, the reset data is what the app shows.
     renderAgain("/?view=professionals");
+    // The demo starts with Rahul's card only.
     expect(await screen.findByRole("link", { name: /Priya · Spa/ })).toHaveTextContent(
-      "Preference card saved",
+      "No card yet",
     );
     expect(screen.getByRole("link", { name: /Rahul · Men's grooming/ })).toHaveTextContent(
-      "No card yet",
+      "Preference card saved",
     );
     expect(screen.getByRole("link", { name: /Sunita · Bathroom cleaning/ })).toHaveTextContent(
       "No card yet",
@@ -1242,6 +1301,7 @@ describe("Your cards", () => {
   afterEach(() => window.localStorage.clear());
 
   it("deletes a card only after confirmation", async () => {
+    storeCards([PRIYA_CARD]);
     renderApp("/?view=cards");
     await heading("Your preference cards");
     fireEvent.click(screen.getByRole("button", { name: "Delete your Spa card" }));

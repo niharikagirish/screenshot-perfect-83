@@ -212,24 +212,29 @@ export const PAST_BOOKINGS = [
   },
 ] as const satisfies readonly PastBooking[];
 
+/**
+ * The demo's starting cards. Rahul has a saved Men's grooming card, so "Find someone like
+ * Rahul" goes straight to the matches (Arjun and Dev). Priya has none, so "Find someone like
+ * Priya" creates one first with the AI. Reset demo restores exactly this.
+ */
 export const INITIAL_PREFERENCE_CARDS: PreferenceCard[] = [
   {
-    id: "sample-priya-card",
-    category: "Spa",
+    id: "sample-rahul-card",
+    category: "Men's grooming",
     preferences: [
-      { id: "sample-priya-1", label: "Medium pressure", quote: "medium pressure", source: "ai" },
+      { id: "sample-rahul-1", label: "Skin fade", quote: "skin fade", source: "ai" },
+      { id: "sample-rahul-2", label: "Beard line-up", quote: "beard line-up", source: "ai" },
+      { id: "sample-rahul-3", label: "Quick service", quote: "quick service", source: "ai" },
       {
-        id: "sample-priya-2",
-        label: "Fragrance-free oil",
-        quote: "fragrance-free oil",
+        id: "sample-rahul-4",
+        label: "Detailed finish",
+        quote: "detailed finish",
         source: "ai",
       },
-      { id: "sample-priya-3", label: "Feet first", quote: "feet first", source: "ai" },
-      { id: "sample-priya-4", label: "Swedish technique", quote: "Swedish", source: "ai" },
     ],
     timing: null,
     frequency: null,
-    preferredProfessional: { id: "priya", name: "Priya" },
+    preferredProfessional: { id: "rahul", name: "Rahul" },
   },
 ];
 

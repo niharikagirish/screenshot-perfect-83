@@ -64,10 +64,12 @@ export function HomeScreen() {
     <div className="space-y-8">
       <section aria-labelledby="home-intro">
         <ScreenHeading className="text-[2rem]/[1.15] sm:text-[2.5rem]/[1.15]">
-          <span id="home-intro">Preference Card MVP</span>
+          <span id="home-intro">Preference Card</span>
         </ScreenHeading>
-        <p className="mt-3 text-lg text-muted-foreground">
-          Save preferences. Make repeat bookings personal.
+        <p className="mt-3 text-lg text-muted-foreground">Tell us how you like it done.</p>
+        <p className="mt-3 text-sm text-muted-foreground">
+          These entry points represent different moments in the Urban Company app. They are brought
+          together to make each journey easy to explore.
         </p>
       </section>
 
@@ -87,15 +89,13 @@ export function HomeScreen() {
                   <Icon className="size-7" />
                 </span>
                 <div className="min-w-0 flex-1">
-                  <p className="flex flex-wrap items-center gap-2 text-base font-medium text-muted-foreground">
-                    {entry}
-                    {proposed === true ? (
-                      <span className="rounded-full border border-primary px-2 py-0.5 text-sm text-primary-strong">
-                        Proposed feature
-                      </span>
-                    ) : null}
-                  </p>
+                  <p className="text-base font-medium text-muted-foreground">{entry}</p>
                   <h2 className="mt-0.5 text-xl font-semibold tracking-tight">{title}</h2>
+                  {proposed === true ? (
+                    <p className="mt-1 text-xs font-medium tracking-wide text-primary-strong uppercase">
+                      Proposed feature
+                    </p>
+                  ) : null}
                 </div>
               </div>
               <Link
