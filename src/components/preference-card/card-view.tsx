@@ -1,5 +1,4 @@
 import { Link } from "@tanstack/react-router";
-import { CircleCheck } from "lucide-react";
 import { useId, type ReactNode } from "react";
 
 import type { PreferenceCard } from "@/data/sample";
@@ -62,18 +61,5 @@ export function CardView({
         ) : null}
       </div>
     </div>
-  );
-}
-
-/** The small green confirmation shown above a card that was just saved. */
-export function SavedNote() {
-  return (
-    <p
-      role="status"
-      className="inline-flex items-center gap-2 rounded-full bg-success-surface px-4 py-2 text-base font-medium text-success"
-    >
-      <CircleCheck aria-hidden="true" className="size-5 shrink-0" />
-      Preference Card saved
-    </p>
   );
 }

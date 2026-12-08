@@ -5,22 +5,29 @@ import { matchProfessionals } from "@/lib/preference-matching";
 import { cn } from "@/lib/utils";
 
 import { SlotText } from "./professional-status";
-import { surfaceClass } from "./styles";
+import { actionClass, surfaceClass } from "./styles";
 
 /** Alternatives shown, so the list stays easy to scan. */
 const MAX_ALTERNATIVES = 2;
 
 /**
  * Up to two sample professionals whose profiles mention the card's preferences, from the
- * existing matcher, unchanged. Nothing is booked or assigned. `excludeId` only hides the
- * professional already shown above as the customer's own; it is never an input to matching.
+ * existing matcher, unchanged: a preference only counts as matched when the profile
+ * supports it, and never when it contradicts an avoid preference. Nothing is booked or
+ * assigned. `excludeId` only hides the professional already shown above as the customer's
+ * own; it is never an input to matching. With `onChoose`, each alternative can be chosen
+ * as a prototype selection.
  */
 export function MatchPanel({
   card,
   excludeId = null,
+  selectedId = null,
+  onChoose,
 }: {
   card: PreferenceCard;
   excludeId?: string | null;
+  selectedId?: string | null;
+  onChoose?: (professionalId: string) => void;
 }) {
   const total = card.preferences.length;
   const matches = matchProfessionals(card, SAMPLE_PROFESSIONALS)
@@ -57,6 +64,19 @@ export function MatchPanel({
                     <SlotText availability={professional.availability} />
                   </span>
                 </p>
+                {onChoose !== undefined ? (
+                  <button
+                    type="button"
+                    aria-pressed={selectedId === professional.id}
+                    onClick={() => onChoose(professional.id)}
+                    className={cn(
+                      selectedId === professional.id ? actionClass.primary : actionClass.secondary,
+                      "mt-4 w-full",
+                    )}
+                  >
+                    {selectedId === professional.id ? "Chosen" : `Choose ${professional.name}`}
+                  </button>
+                ) : null}
               </li>
             ))}
           </ul>

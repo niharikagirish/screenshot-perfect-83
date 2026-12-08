@@ -14,6 +14,7 @@ type Item = readonly [PreferenceKind, string];
 
 const [SPA_EXAMPLE = "", SPA_AVOID_EXAMPLE = ""] = EXAMPLE_PHRASES.Spa;
 const [GROOMING_EXAMPLE = ""] = EXAMPLE_PHRASES["Men's grooming"];
+const [BATHROOM_EXAMPLE = "", BATHROOM_AVOID_EXAMPLE = ""] = EXAMPLE_PHRASES["Bathroom cleaning"];
 
 /** What the scripted model "extracts" for each known message. Unknown messages: nothing. */
 export const SCRIPTED_ANSWERS: ReadonlyMap<string, readonly Item[]> = new Map<
@@ -42,6 +43,15 @@ export const SCRIPTED_ANSWERS: ReadonlyMap<string, readonly Item[]> = new Map<
       ["preference", "low fade"],
       ["preference", "sharp beard line"],
       ["avoid", "hair products"],
+    ],
+  ],
+  [BATHROOM_EXAMPLE, [["preference", "Clean bathroom surfaces thoroughly"]]],
+  [BATHROOM_AVOID_EXAMPLE, [["avoid", "strongly scented cleaning products"]]],
+  [
+    "Sunita scrubbed the grout carefully and left the floor dry.",
+    [
+      ["preference", "scrubbed the grout carefully"],
+      ["preference", "left the floor dry"],
     ],
   ],
   // The brief's free-text inputs.

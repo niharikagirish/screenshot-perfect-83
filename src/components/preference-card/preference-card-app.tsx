@@ -22,6 +22,7 @@ import { ProfessionalScreen, ProfessionalsScreen } from "./screens/professionals
 import { ResultScreen } from "./screens/result-screen";
 import { SavedScreen } from "./screens/saved-screen";
 import { StorageRecoveryScreen } from "./screens/storage-recovery-screen";
+import { WaitScreen } from "./screens/wait-screen";
 import { WorkedScreen } from "./screens/worked-screen";
 
 const SCREEN_LABELS: Record<Screen["view"], string> = {
@@ -32,6 +33,7 @@ const SCREEN_LABELS: Record<Screen["view"], string> = {
   booking: "Your rating",
   worked: "What you liked",
   "book-again": "Book again",
+  wait: "Next slot",
   result: "Result",
   confirm: "Saving",
   saved: "Saved card",
@@ -79,7 +81,15 @@ function ScreenContent({ screen }: { screen: Screen }) {
     case "confirm":
       return <ConfirmScreen />;
     case "saved":
-      return <SavedScreen cardId={screen.cardId} bookingId={screen.bookingId ?? null} />;
+      return (
+        <SavedScreen
+          cardId={screen.cardId}
+          bookingId={screen.bookingId ?? null}
+          professionalId={screen.professionalId ?? null}
+        />
+      );
+    case "wait":
+      return <WaitScreen bookingId={screen.bookingId} />;
     case "matches":
       return <MatchesScreen cardId={screen.cardId} bookingId={screen.bookingId ?? null} />;
     default:

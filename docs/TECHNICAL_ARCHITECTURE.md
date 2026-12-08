@@ -48,7 +48,7 @@ Back to the [README](../README.md).
 
 - Both presets build with `LOVABLE_SANDBOX=1`.
 - The `lovable-fetch-bundle` output was served by a small Node harness: `dist/client` as static files, everything else through `dist/server/index.mjs`. With Playwright at 390px and 1280px, all 78 checks passed:
-  - SSR and deep links (for example `/?view=professional&pro=rahul`) return 200 with the right heading;
+  - SSR and deep links (for example `/?view=professional&pro=priya`) return 200 with the right heading;
   - refresh keeps the screen;
   - browser storage persists edits and new cards across reloads;
   - the extraction server function answers HTTP 200;

@@ -45,7 +45,8 @@ export function BookAgainScreen({
 
 /**
  * Entry B, step 2: is the last professional free this Saturday? In the sample data Priya
- * isn't, so customers see "Find someone like Priya", which branches on the saved cards:
+ * isn't, so customers see two actions. "Wait for Priya" shows her next sample slot as a
+ * prototype selection (nothing is booked). "Find someone like Priya" branches on the cards:
  * - a card for this service exists: straight to Your options, using that card;
  * - no card yet: the capture screen, real AI extraction and a confirmed save first, then
  *   the same Your options screen.
@@ -99,17 +100,33 @@ function BookAgainDetail({
           </div>
         </>
       ) : (
-        <Link
-          to="/"
-          search={searchForScreen(
-            card !== null
-              ? { view: "matches", cardId: card.id, bookingId: booking.id }
-              : { view: "describe", category: booking.category, bookingId: booking.id },
-          )}
-          className={cn(actionClass.primary, "w-full")}
-        >
-          {professional !== null ? `Find someone like ${professional.name}` : "Find a professional"}
-        </Link>
+        <div className="space-y-3">
+          {professional !== null ? (
+            <Link
+              to="/"
+              search={searchForScreen({ view: "wait", bookingId: booking.id })}
+              className={cn(actionClass.secondary, "w-full")}
+            >
+              Wait for {professional.name}
+            </Link>
+          ) : null}
+          <Link
+            to="/"
+            search={searchForScreen(
+              card !== null
+                ? { view: "matches", cardId: card.id, bookingId: booking.id }
+                : { view: "describe", category: booking.category, bookingId: booking.id },
+            )}
+            className={cn(actionClass.primary, "w-full")}
+          >
+            {professional !== null
+              ? `Find someone like ${professional.name}`
+              : "Find a professional"}
+          </Link>
+          <p className="text-center text-base text-muted-foreground">
+            Sample availability · Nothing is booked.
+          </p>
+        </div>
       )}
     </div>
   );

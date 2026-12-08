@@ -1,4 +1,5 @@
-import { CalendarCheck2, CalendarX2 } from "lucide-react";
+import { CalendarCheck2, CalendarClock } from "lucide-react";
+import { Fragment } from "react";
 
 import type { SampleProfessional } from "@/data/sample";
 import type { Availability } from "@/lib/app-navigation";
@@ -11,10 +12,10 @@ export function SlotText({ availability }: { availability: string }) {
   return (
     <>
       {availability.split(" · ").map((part, index) => (
-        <span key={part} className="whitespace-nowrap">
+        <Fragment key={part}>
           {index > 0 ? " · " : ""}
-          {part}
-        </span>
+          <span className="whitespace-nowrap">{part}</span>
+        </Fragment>
       ))}
     </>
   );
@@ -22,7 +23,8 @@ export function SlotText({ availability }: { availability: string }) {
 
 /**
  * The professional from a past synthetic booking: a lavender "Available" panel with their
- * Saturday slot, or a pale-red callout with their next free slot when they aren't.
+ * Saturday slot, or a calm grey note with their next free slot when they aren't. It is
+ * never shown as an error: they remain a valid choice the customer can wait for.
  */
 export function ProfessionalStatus({
   professional,
@@ -34,17 +36,20 @@ export function ProfessionalStatus({
 }) {
   const { status, slot } = availabilityOf(professional, availability);
   const available = status === "available";
-  const Icon = available ? CalendarCheck2 : CalendarX2;
+  const Icon = available ? CalendarCheck2 : CalendarClock;
   return (
     <div
       className={cn(
         "flex items-start gap-3 rounded-2xl p-4 text-lg leading-snug",
-        available ? "border-2 border-primary bg-highlight" : "bg-alert-surface text-alert",
+        available ? "border-2 border-primary bg-highlight" : "bg-secondary text-foreground",
       )}
     >
       <Icon
         aria-hidden="true"
-        className={cn("mt-0.5 size-6 shrink-0", available ? "text-primary" : "text-alert")}
+        className={cn(
+          "mt-0.5 size-6 shrink-0",
+          available ? "text-primary" : "text-muted-foreground",
+        )}
       />
       {available ? (
         <p>

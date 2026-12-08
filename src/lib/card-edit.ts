@@ -1,9 +1,4 @@
-import type {
-  PreferenceCard,
-  PreferenceItem,
-  PreferredProfessional,
-  ServiceCategory,
-} from "@/data/sample";
+import type { PreferenceCard, PreferenceItem } from "@/data/sample";
 import { createId, type IdFactory } from "@/lib/card-draft";
 
 /** The longest preference a customer can type when editing a card. */
@@ -25,25 +20,6 @@ function normalise(text: string): string {
 /** "Avoid scented products" marks something the customer doesn't want. */
 export function isAvoidLabel(label: string): boolean {
   return /^avoid\s+\S/iu.test(label.trim());
-}
-
-/**
- * An empty card for a professional who has none yet. It is never stored as it is: the
- * customer's first save adds their own preferences (at least one) through applyCardEdit.
- */
-export function blankCardFor(
-  category: ServiceCategory,
-  professional: PreferredProfessional,
-  newId: IdFactory = createId,
-): PreferenceCard {
-  return {
-    id: newId("card"),
-    category,
-    preferences: [],
-    timing: null,
-    frequency: null,
-    preferredProfessional: professional,
-  };
 }
 
 /** The editor's starting rows: the card's preferences, in order. */

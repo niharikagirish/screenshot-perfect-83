@@ -61,7 +61,7 @@ Back to the [README](../README.md).
 
 Run this in Lovable Preview with Lovable AI enabled:
 
-1. Rate 5 stars, type input 1, and Build. Expect the card with "Preference Card saved".
+1. Rate 5 stars, type input 1, and Build. Expect the "Preference Card saved" confirmation. Then tap an example phrase and Build: it makes the same `POST /_serverFn/…` request (examples are never answered locally).
 2. Repeat with each input in the table. For input 8, use Book again → Men's grooming · Rahul. First give Rahul no card by deleting the Men's grooming card, if one exists, from Your cards.
 3. **Confirm the live call:**
    - In the browser's Network tab, a `POST /_serverFn/…` request returns 200.

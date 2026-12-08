@@ -2,15 +2,9 @@ import { Link } from "@tanstack/react-router";
 import { Plus, Trash2 } from "lucide-react";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 
-import type { PreferenceCard, PreferredProfessional, ServiceCategory } from "@/data/sample";
+import type { PreferenceCard } from "@/data/sample";
 import { searchForScreen, type BookingId, type ProfessionalId } from "@/lib/app-navigation";
-import {
-  applyCardEdit,
-  blankCardFor,
-  editRowsFor,
-  MAX_EDITED_LABEL_LENGTH,
-  type EditRow,
-} from "@/lib/card-edit";
+import { applyCardEdit, editRowsFor, MAX_EDITED_LABEL_LENGTH, type EditRow } from "@/lib/card-edit";
 import { cn } from "@/lib/utils";
 
 import { useApp } from "./app-context";
@@ -100,37 +94,14 @@ export function EditableCard({
   );
 }
 
-/**
- * A professional with no card yet: the editor opens straight away, empty. Saving creates
- * their card from the customer's own preferences only (nothing is invented); Cancel
- * creates nothing.
- */
-export function NewCardEditor({
-  category,
-  professional,
-  onCreated,
-  onCancel,
-}: {
-  category: ServiceCategory;
-  professional: PreferredProfessional;
-  onCreated: () => void;
-  onCancel: () => void;
-}) {
-  const [blank] = useState(() => blankCardFor(category, professional));
-  return <CardEditor card={blank} isNew onDone={onCreated} onCancel={onCancel} />;
-}
-
 type Row = EditRow & { key: string };
 
 function CardEditor({
   card,
-  isNew = false,
   onDone,
   onCancel,
 }: {
   card: PreferenceCard;
-  /** A card that isn't stored yet: saving adds it, unless one appeared meanwhile. */
-  isNew?: boolean;
   onDone: (saved: boolean) => void;
   onCancel: () => void;
 }) {
@@ -169,20 +140,13 @@ function CardEditor({
     if (!edit.ok) {
       setError(
         edit.reason === "empty"
-          ? isNew
-            ? "Add at least one preference."
-            : "Keep at least one preference on the card."
+          ? "Keep at least one preference on the card."
           : `Please keep each preference under ${MAX_EDITED_LABEL_LENGTH} characters.`,
       );
       return;
     }
     saving.current = true;
     const result = cards.commitCards((current) => {
-      if (isNew) {
-        // A card for this service appeared meanwhile (another tab): never overwrite it.
-        if (current.some((item) => item.category === card.category)) return null;
-        return [...current, edit.card];
-      }
       const index = current.findIndex((item) => item.id === card.id);
       // Changed in another tab since this editor opened: never overwrite it silently.
       if (index === -1 || JSON.stringify(current[index]) !== JSON.stringify(card)) return null;
@@ -197,9 +161,7 @@ function CardEditor({
     }
     setError(
       result.status === "changed"
-        ? isNew
-          ? "A card for this service was saved in another tab. Cancel to see it."
-          : "This card changed in another tab. Cancel and try again."
+        ? "This card changed in another tab. Cancel and try again."
         : "The browser didn't save your changes. Nothing was changed.",
     );
   }

@@ -90,7 +90,9 @@ describe("Top-level screen navigation", () => {
       { view: "book-again", bookingId: null, availability: null },
       { view: "book-again", bookingId: "booking-spa", availability: "available" },
       { view: "book-again", bookingId: "booking-spa", availability: "unavailable" },
-      { view: "saved", cardId: "card-1", bookingId: null },
+      { view: "saved", cardId: "card-1", bookingId: null, professionalId: null },
+      { view: "saved", cardId: "card-1", bookingId: "booking-bathroom", professionalId: "sunita" },
+      { view: "wait", bookingId: "booking-spa" },
       { view: "card", cardId: "card-1", bookingId: "booking-spa" },
       { view: "matches", cardId: "card-1", bookingId: "booking-spa", professionalId: null },
       { view: "matches", cardId: "card-1", bookingId: "booking-spa", professionalId: "priya" },
@@ -155,7 +157,11 @@ describe("Top-level screen navigation", () => {
         },
         null,
       ),
-    ).toEqual({ view: "professional", professionalId: "rahul" });
+    ).toEqual({ view: "professionals" });
+    expect(parentScreen({ view: "wait", bookingId: "booking-spa" }, null)).toEqual({
+      view: "book-again",
+      bookingId: "booking-spa",
+    });
     expect(parentScreen({ view: "professional", professionalId: "priya" }, null)).toEqual({
       view: "professionals",
     });

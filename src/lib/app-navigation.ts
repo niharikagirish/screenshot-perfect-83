@@ -6,8 +6,9 @@ import { PAST_BOOKINGS, SERVICE_CATEGORIES, type ServiceCategory } from "@/data/
  * the browser's back button moves between screens.
  *
  * Three journeys start from Home: after a recent booking (booking → worked),
- * book again (book-again → card or describe → … → matches) and your professionals
- * (professionals → professional). Only screens that are actually built are listed. An unknown or invalid value falls
+ * book again (book-again → wait, or matches / describe → … → saved → matches) and your
+ * professionals (professionals → professional, or describe → … → saved for a professional
+ * with no card). Only screens that are actually built are listed. An unknown or invalid value falls
  * back to Home: the URL is never trusted to open a screen that does not exist. Screens
  * that need an in-memory draft (result, confirm) fall back to Home when the draft
  * is missing, for example after a refresh.
@@ -20,6 +21,7 @@ export const APP_VIEWS = [
   "booking",
   "worked",
   "book-again",
+  "wait",
   "result",
   "confirm",
   "saved",
@@ -79,7 +81,16 @@ export type Screen =
       availability?: Availability | null;
     }
   | { view: "worked"; bookingId: BookingId | null }
-  | { view: "saved" | "card"; cardId: string | null; bookingId?: BookingId | null }
+  /** Book again: the prototype's "Wait for {name}" confirmation. Nothing is booked. */
+  | { view: "wait"; bookingId: BookingId | null }
+  | {
+      view: "saved";
+      cardId: string | null;
+      bookingId?: BookingId | null;
+      /** "Your professionals": Done returns to the list. */
+      professionalId?: ProfessionalId | null;
+    }
+  | { view: "card"; cardId: string | null; bookingId?: BookingId | null }
   | {
       view: "matches";
       cardId: string | null;
@@ -96,6 +107,7 @@ const BOOKING_VIEWS: readonly AppView[] = [
   "booking",
   "worked",
   "book-again",
+  "wait",
   "describe",
   "saved",
   "card",
@@ -145,7 +157,7 @@ export function parseHomeSearch(raw: Record<string, unknown>): HomeSearch {
     search.card = card;
   }
   if (
-    (view === "professional" || view === "describe" || view === "matches") &&
+    (view === "professional" || view === "describe" || view === "matches" || view === "saved") &&
     isProfessionalId(raw["pro"])
   ) {
     search.pro = raw["pro"];
@@ -170,10 +182,17 @@ export function screenFromSearch(search: HomeSearch): Screen {
       };
     case "booking":
     case "worked":
+    case "wait":
       return { view, bookingId: search.booking ?? null };
     case "book-again":
       return { view, bookingId: search.booking ?? null, availability: search.avail ?? null };
     case "saved":
+      return {
+        view,
+        cardId: search.card ?? null,
+        bookingId: search.booking ?? null,
+        professionalId: search.pro ?? null,
+      };
     case "card":
       return { view, cardId: search.card ?? null, bookingId: search.booking ?? null };
     case "matches":
@@ -217,6 +236,7 @@ export function searchForScreen(screen: Screen): HomeSearch {
     }
     case "booking":
     case "worked":
+    case "wait":
       return withBooking({ view: screen.view }, screen.bookingId);
     case "book-again": {
       const search = withBooking({ view: screen.view }, screen.bookingId);
@@ -224,7 +244,15 @@ export function searchForScreen(screen: Screen): HomeSearch {
         ? search
         : { ...search, avail: screen.availability };
     }
-    case "saved":
+    case "saved": {
+      const search = withBooking(
+        screen.cardId === null ? { view: screen.view } : { view: screen.view, card: screen.cardId },
+        screen.bookingId,
+      );
+      return screen.professionalId === null || screen.professionalId === undefined
+        ? search
+        : { ...search, pro: screen.professionalId };
+    }
     case "card":
       return withBooking(
         screen.cardId === null ? { view: screen.view } : { view: screen.view, card: screen.cardId },
@@ -271,8 +299,9 @@ export function parentScreen(screen: Screen, captureScreen: Screen | null): Scre
     case "book-again":
       return screen.bookingId === null ? { view: "home" } : { view: "book-again", bookingId: null };
     case "describe":
+      // "Your professionals" opens the capture directly for a professional with no card.
       if (screen.professionalId !== null && screen.professionalId !== undefined) {
-        return { view: "professional", professionalId: screen.professionalId };
+        return { view: "professionals" };
       }
       return screen.bookingId === null || screen.bookingId === undefined
         ? { view: "home" }
@@ -281,6 +310,8 @@ export function parentScreen(screen: Screen, captureScreen: Screen | null): Scre
     case "confirm":
       // The card preview goes back to where the customer wrote their words.
       return captureScreen ?? { view: "home" };
+    case "wait":
+      return { view: "book-again", bookingId: screen.bookingId };
     case "saved":
       return { view: "cards" };
     case "card":

@@ -12,7 +12,10 @@ export const EXAMPLE_PHRASES: Readonly<Record<ServiceCategory, readonly string[]
   ],
   "Men's grooming": ["A low fade, a sharp beard line and no hair products."],
   "Women's salon": ["Soft waves, light make-up and unscented products."],
-  "Bathroom cleaning": ["Unscented products, careful grout work and dry the floor after."],
+  "Bathroom cleaning": [
+    "Clean bathroom surfaces thoroughly.",
+    "Avoid strongly scented cleaning products.",
+  ],
   "Kitchen cleaning": ["Clean inside the fridge, degrease the chimney and use mild products."],
   "Regular home cleaning": ["Start with the bedrooms, then dust the shelves and mop gently."],
 };

@@ -143,9 +143,9 @@ describe("Entry A: after a recent booking", () => {
     expect(buildButton()).toBeEnabled();
     fireEvent.click(buildButton());
 
-    // One combined screen: saved, the card, and Done.
-    expect(await screen.findByText(SAVED_TEXT)).toBeInTheDocument();
-    await heading("Your spa preferences");
+    // A separate confirmation: "Preference Card saved", the card, and one Done button.
+    await heading(SAVED_TEXT);
+    expect(screen.getByRole("heading", { level: 2, name: "Your spa preferences" })).toBeVisible();
     expect(router.state.location.search).toMatchObject({ view: "saved" });
     expect(chipsOf("Your spa preferences")).toEqual([
       "Medium pressure",
@@ -156,7 +156,10 @@ describe("Entry A: after a recent booking", () => {
     expect(screen.getByText(/Preferred professional:/)).toHaveTextContent("Priya");
     expect(screen.queryByText(/sample card/i)).toBeNull();
     expect(screen.queryByRole("button", { name: "Save my preferences" })).toBeNull();
-    expect(screen.getByRole("link", { name: "Done" })).toBeInTheDocument();
+    expect(screen.getAllByRole("link").filter((link) => link.textContent === "Done")).toHaveLength(
+      1,
+    );
+    expect(screen.queryByRole("button")).toBeNull();
 
     const saved = at(storedCards(), 0);
     expect(saved.category).toBe("Spa");
@@ -168,6 +171,38 @@ describe("Entry A: after a recent booking", () => {
     router.history.back();
     await heading("How was your visit?");
     expect(storedCards()).toHaveLength(1);
+  });
+
+  it("finishes with Done back to Home", async () => {
+    emptyStorage();
+    renderApp("/?view=booking&booking=booking-spa");
+    await toCapture(5);
+    writeAndBuild(FREE_TEXT);
+    await heading(SAVED_TEXT);
+    fireEvent.click(screen.getByRole("link", { name: "Done" }));
+    await screen.findByText(HOME);
+  });
+
+  it("sends typed words and a tapped example through the same AI call", async () => {
+    emptyStorage();
+    const calls: string[] = [];
+    const callModel: Parameters<typeof modelExtract>[0] = async (request) => {
+      calls.push(request.message);
+      return { ok: true, output: scriptedAnswer(request.message, request.categoryHint) };
+    };
+    renderApp("/?view=booking&booking=booking-spa", modelExtract(callModel));
+    await toCapture(5);
+    writeAndBuild(FREE_TEXT);
+    await heading(SAVED_TEXT);
+    window.localStorage.clear();
+    emptyStorage();
+
+    document.body.innerHTML = "";
+    renderApp("/?view=booking&booking=booking-spa", modelExtract(callModel));
+    await toCapture(5);
+    tapExampleAndBuild();
+    await heading(SAVED_TEXT);
+    expect(calls).toEqual([FREE_TEXT, SPA_EXAMPLE]);
   });
 
   it("turns the Build button on only when there are words", async () => {
@@ -355,13 +390,24 @@ describe("Entry B: book again", () => {
 
     await heading("Swedish massage");
     expect(screen.getByText("Priya isn't available this Saturday.")).toBeInTheDocument();
-    fireEvent.click(await screen.findByRole("link", { name: "Find someone like Priya" }));
-
-    await heading("Your options");
-    expect(screen.getByText("Priya isn't available this Saturday.")).toBeInTheDocument();
     expect(screen.getByText(/Next free:/)).toHaveTextContent(
       "Next free: Monday 14 December · 10:00 AM",
     );
+    // Exactly two customer actions, and no switch.
+    expect(screen.getByRole("link", { name: "Wait for Priya" })).toBeInTheDocument();
+    fireEvent.click(await screen.findByRole("link", { name: "Find someone like Priya" }));
+
+    // A card exists (the sample Spa card): straight to Your options.
+    await heading("Your options");
+    const preferred = screen.getByRole("region", { name: "Preferred professional: Priya" });
+    expect(preferred).toHaveTextContent("Your preferred professional");
+    expect(preferred).toHaveTextContent(
+      "Unavailable Saturday · next free Monday 14 December · 10:00 AM",
+    );
+    expect(preferred).toHaveTextContent(/out of 5/);
+    expect(preferred.className).not.toMatch(/alert|destructive/);
+    expect(within(preferred).getByRole("link", { name: "Wait for Priya" })).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).toBeNull();
     const matches = screen.getByRole("region", { name: "Matching professionals" });
     const rows = within(matches).getAllByRole("listitem");
     expect(rows).toHaveLength(2);
@@ -374,9 +420,44 @@ describe("Entry B: book again", () => {
     expect(screen.getByText("Sample professionals · Nothing is booked.")).toBeInTheDocument();
     expect(screen.queryByRole("checkbox")).toBeNull();
 
+    // Choosing an alternative is a prototype selection only.
+    const choose = within(at(rows, 0)).getByRole("button", { name: /^Choose / });
+    fireEvent.click(choose);
+    expect(choose).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("status")).toHaveTextContent("nothing has been booked");
+
     // Back returns to the booking the customer came from.
     fireEvent.click(screen.getByRole("link", { name: /^Back/ }));
     await heading("Swedish massage");
+  });
+
+  it("waits for Priya: her next sample slot, clearly not a booking", async () => {
+    const router = renderApp("/?view=book-again&booking=booking-spa");
+    fireEvent.click(await screen.findByRole("link", { name: "Wait for Priya" }));
+    await heading("Priya's next available slot");
+    expect(router.state.location.search).toEqual({ view: "wait", booking: "booking-spa" });
+    expect(screen.getByText("Swedish massage")).toBeInTheDocument();
+    expect(screen.getByText("with Priya").parentElement).toHaveTextContent(
+      "Monday 14 December · 10:00 AM",
+    );
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "Prototype selection only. Nothing has been booked",
+    );
+    expect(screen.queryByText(/booking confirmed|is booked|you're booked/i)).toBeNull();
+    fireEvent.click(screen.getByRole("link", { name: /^Back/ }));
+    await heading("Swedish massage");
+    fireEvent.click(await screen.findByRole("link", { name: "Wait for Priya" }));
+    await heading("Priya's next available slot");
+    fireEvent.click(screen.getByRole("link", { name: "Done" }));
+    await screen.findByText(HOME);
+  });
+
+  it("offers Wait for Priya from Your options too", async () => {
+    renderApp("/?view=book-again&booking=booking-spa");
+    fireEvent.click(await screen.findByRole("link", { name: "Find someone like Priya" }));
+    await heading("Your options");
+    fireEvent.click(screen.getByRole("link", { name: "Wait for Priya" }));
+    await heading("Priya's next available slot");
   });
 
   it("shows customers no availability switch; a developer URL previews Priya as available", async () => {
@@ -410,12 +491,14 @@ describe("Entry B: book again", () => {
     expect(storedCards()).toHaveLength(0);
     tapExampleAndBuild();
 
-    expect(await screen.findByText(SAVED_TEXT)).toBeInTheDocument();
+    // The separate confirmation first: Your options never appears before the save.
+    await heading(SAVED_TEXT);
+    expect(screen.queryByText("Your options")).toBeNull();
     expect(screen.getByText(/Preferred professional:/)).toHaveTextContent("Priya");
     expect(storedCards()).toHaveLength(1);
-    fireEvent.click(screen.getByRole("link", { name: "See your options" }));
+    fireEvent.click(screen.getByRole("link", { name: "Done" }));
     await heading("Your options");
-    expect(screen.getByText(/Next free:/)).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Preferred professional: Priya" })).toBeVisible();
     expect(
       within(screen.getByRole("region", { name: "Matching professionals" })).getAllByRole(
         "listitem",
@@ -482,12 +565,11 @@ describe("Entry C: your professionals", () => {
     await heading("Your professionals");
 
     fireEvent.click(await screen.findByRole("link", { name: /Rahul · Men's grooming/ }));
-    // Straight into an empty editor: no read-only preview, no capture screen.
-    await heading("Your men's grooming preferences");
-    expect(screen.getByText("No card yet")).toBeInTheDocument();
+    // No card: straight into the same capture screen, about Rahul. Nothing is invented.
+    await heading("What did you like about Rahul?");
+    expect(screen.getByRole("textbox", { name: "Tell us what Rahul did well." })).toHaveValue("");
     expect(screen.queryByRole("article")).toBeNull();
-    expect(screen.getByRole("textbox", { name: "Add a preference" })).toBeInTheDocument();
-    expect(screen.queryByRole("textbox", { name: "Preference 1" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Edit card" })).toBeNull();
     fireEvent.click(screen.getByRole("link", { name: "Back to Your professionals" }));
     await heading("Your professionals");
   });
@@ -542,70 +624,75 @@ describe("Entry C: your professionals", () => {
     expect(storedCards()).toEqual(INITIAL_PREFERENCE_CARDS);
   });
 
-  it("creates Rahul's card in the empty editor, keeps it after a refresh, and edits it", async () => {
-    renderApp("/?view=professional&pro=rahul");
-    await heading("Your men's grooming preferences");
-    const add = screen.getByRole("textbox", { name: "Add a preference" });
-    // An empty card can't be saved.
-    fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
-    expect(await screen.findByText("Add at least one preference.")).toBeVisible();
-    for (const label of ["Short on the sides", "Beard trim", "Avoid hair gel"]) {
-      fireEvent.change(add, { target: { value: label } });
-      fireEvent.click(screen.getByRole("button", { name: "Add" }));
-    }
-    fireEvent.change(screen.getByRole("textbox", { name: "Preference 2" }), {
-      target: { value: "Sharp beard line" },
+  it("creates Sunita's card: capture, real extraction, saved confirmation, Done", async () => {
+    const router = renderApp("/?view=professionals");
+    fireEvent.click(await screen.findByRole("link", { name: /Sunita · Bathroom cleaning/ }));
+
+    await heading("What did you like about Sunita?");
+    expect(router.state.location.search).toMatchObject({ view: "describe", pro: "sunita" });
+    const box = screen.getByRole("textbox", { name: "Tell us what Sunita did well." });
+    expect(box).toHaveValue("");
+    expect(screen.getAllByRole("button").map((button) => button.textContent)).toEqual([
+      "Use the example: Clean bathroom surfaces thoroughly.",
+      "Use the example: Avoid strongly scented cleaning products.",
+      "Build my card",
+    ]);
+    // No Find similar or Edit card in this walkthrough.
+    expect(screen.queryByRole("link", { name: "Find similar" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Edit card" })).toBeNull();
+
+    // Her own words go to the AI; nothing is saved until the extraction succeeds.
+    fireEvent.change(box, {
+      target: { value: "Sunita scrubbed the grout carefully and left the floor dry." },
     });
-    fireEvent.click(screen.getByRole("button", { name: "Remove Short on the sides" }));
-    expect(storedCards().find((card) => card.category === "Men's grooming")).toBeUndefined();
-    fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
+    expect(storedCards()).toEqual(INITIAL_PREFERENCE_CARDS);
+    fireEvent.click(buildButton());
 
-    expect(await screen.findByText("Card saved")).toBeInTheDocument();
-    expect(chipsOf("Your men's grooming preferences")).toEqual([
-      "Sharp beard line",
-      "Avoid hair gel",
-    ]);
-    const rahul = storedCards().find((card) => card.category === "Men's grooming");
-    expect(rahul?.preferredProfessional).toEqual({ id: "rahul", name: "Rahul" });
-    expect(
-      rahul?.preferences.map((item) => [item.label, item.source, item.avoid === true]),
-    ).toEqual([
-      ["Sharp beard line", "customer", false],
-      ["Avoid hair gel", "customer", true],
-    ]);
-    expect(storedCards()).toHaveLength(2);
+    await heading(SAVED_TEXT);
+    expect(chipsOf("Your bathroom cleaning preferences")).toHaveLength(2);
+    expect(screen.getByText(/Preferred professional:/)).toHaveTextContent("Sunita");
+    const sunita = storedCards().find((card) => card.category === "Bathroom cleaning");
+    expect(sunita?.preferredProfessional).toEqual({ id: "sunita", name: "Sunita" });
+    expect(sunita?.preferences.every((item) => item.source === "ai")).toBe(true);
 
-    // After a refresh the card is still there, and can be edited.
-    document.body.innerHTML = "";
-    renderApp("/?view=professionals");
-    expect(await screen.findByRole("link", { name: /Rahul · Men's grooming/ })).toHaveTextContent(
+    fireEvent.click(screen.getByRole("link", { name: "Done" }));
+    await heading("Your professionals");
+    expect(screen.getByRole("link", { name: /Sunita · Bathroom cleaning/ })).toHaveTextContent(
       "Preference card saved",
     );
-    fireEvent.click(screen.getByRole("link", { name: /Rahul · Men's grooming/ }));
-    await heading("Your men's grooming preferences");
+
+    // After a refresh her card opens in the same editor as Priya's.
+    document.body.innerHTML = "";
+    renderApp("/?view=professionals");
+    fireEvent.click(await screen.findByRole("link", { name: /Sunita · Bathroom cleaning/ }));
+    await heading("Your bathroom cleaning preferences");
     fireEvent.click(screen.getByRole("button", { name: "Edit card" }));
     fireEvent.change(screen.getByRole("textbox", { name: "Add a preference" }), {
-      target: { value: "Hot towel" },
+      target: { value: "Avoid bleach" },
     });
     fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
     expect(await screen.findByText("Changes saved")).toBeInTheDocument();
-    expect(chipsOf("Your men's grooming preferences")).toEqual([
-      "Sharp beard line",
-      "Avoid hair gel",
-      "Hot towel",
-    ]);
-    expect(storedCards()).toHaveLength(2);
+    expect(chipsOf("Your bathroom cleaning preferences")).toContain("Avoid bleach");
   });
 
-  it("shows Sunita with no card and invents nothing; Cancel creates nothing", async () => {
+  it("keeps Sunita's avoid example as an avoid chip", async () => {
+    renderApp("/?view=professionals");
+    fireEvent.click(await screen.findByRole("link", { name: /Sunita · Bathroom cleaning/ }));
+    await heading("What did you like about Sunita?");
+    tapExampleAndBuild("Avoid strongly scented cleaning products.");
+    await heading(SAVED_TEXT);
+    const chips = chipsOf("Your bathroom cleaning preferences");
+    expect(chips).toHaveLength(1);
+    expect(at(chips, 0)).toMatch(/^Avoid /);
+    const sunita = storedCards().find((card) => card.category === "Bathroom cleaning");
+    expect(sunita?.preferences[0]?.avoid).toBe(true);
+  });
+
+  it("opens Sunita's capture from a link and invents nothing; Back saves nothing", async () => {
     renderApp("/?view=professional&pro=sunita");
-    await heading("Your bathroom cleaning preferences");
-    expect(screen.getByText("No card yet")).toBeInTheDocument();
-    expect(screen.queryByRole("list", { name: "Your preferences" })).toBeNull();
-    fireEvent.change(screen.getByRole("textbox", { name: "Add a preference" }), {
-      target: { value: "Unscented products" },
-    });
-    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    await heading("What did you like about Sunita?");
+    expect(screen.getByRole("textbox")).toHaveValue("");
+    fireEvent.click(screen.getByRole("link", { name: "Back to Your professionals" }));
     await heading("Your professionals");
     expect(storedCards()).toEqual(INITIAL_PREFERENCE_CARDS);
   });

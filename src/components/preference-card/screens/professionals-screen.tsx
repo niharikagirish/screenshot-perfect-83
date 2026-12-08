@@ -1,17 +1,16 @@
 import { Link } from "@tanstack/react-router";
 import { ChevronRight } from "lucide-react";
-import { useState } from "react";
+import { useEffect } from "react";
 
 import { Skeleton } from "@/components/ui/skeleton";
 import { PAST_BOOKINGS } from "@/data/sample";
-import { searchForScreen, type ProfessionalId } from "@/lib/app-navigation";
+import { searchForScreen, type ProfessionalId, type Screen } from "@/lib/app-navigation";
 import { existingCardFor } from "@/lib/card-draft";
 import { cn } from "@/lib/utils";
 
 import { useApp } from "../app-context";
 import { professionalFor, type Booking } from "../booking-data";
-import { cardTitle } from "../card-actions";
-import { EditableCard, NewCardEditor } from "../editable-card";
+import { EditableCard } from "../editable-card";
 import { CategoryIcon } from "../category-icon";
 import { ScreenHeading } from "../screen-heading";
 import { StorageStatusBanner } from "../storage-status-banner";
@@ -25,6 +24,17 @@ function bookedProfessionals(): { booking: Booking; id: ProfessionalId; name: st
       ? []
       : [{ booking, id: booking.professionalId, name: professional.name }];
   });
+}
+
+/**
+ * Where a professional's entry opens: their card when one is saved for the service;
+ * otherwise the same capture screen as Book again, about this professional ("What did
+ * you like about Sunita?"), whose words go to the AI like any other.
+ */
+function professionalTarget(booking: Booking, id: ProfessionalId, hasCard: boolean): Screen {
+  return hasCard
+    ? { view: "professional", professionalId: id }
+    : { view: "describe", category: booking.category, bookingId: booking.id, professionalId: id };
 }
 
 /** Entry C, step 1: the professionals from past sample bookings, and whether you have a card. */
@@ -48,7 +58,7 @@ export function ProfessionalsScreen() {
               <li key={id}>
                 <Link
                   to="/"
-                  search={searchForScreen({ view: "professional", professionalId: id })}
+                  search={searchForScreen(professionalTarget(booking, id, hasCard))}
                   className={cn(
                     surfaceClass,
                     "flex items-center gap-4 p-5 hover:bg-highlight",
@@ -83,13 +93,25 @@ export function ProfessionalsScreen() {
   );
 }
 
-/** Entry C, step 2: the card for this professional's service, or an empty editor to create one. */
+/**
+ * Entry C, step 2: the saved card for this professional's service, to edit or to find
+ * similar professionals. With no card (for example from a pasted link), the capture
+ * screen opens instead: nothing is invented for them.
+ */
 export function ProfessionalScreen({ professionalId }: { professionalId: ProfessionalId | null }) {
   const { cards, go } = useApp();
-  // Set when the empty editor has just created this professional's card.
-  const [created, setCreated] = useState(false);
   const state = cards.state;
   const entry = bookedProfessionals().find((item) => item.id === professionalId) ?? null;
+  const card =
+    entry !== null && state.status === "ready"
+      ? existingCardFor(state.cards, entry.booking.category)
+      : null;
+  const needsCapture = entry !== null && state.status === "ready" && card === null;
+
+  useEffect(() => {
+    if (needsCapture) go(professionalTarget(entry.booking, entry.id, false), { replace: true });
+  }, [needsCapture, entry, go]);
+
   if (entry === null) {
     return (
       <div className="space-y-4">
@@ -106,40 +128,19 @@ export function ProfessionalScreen({ professionalId }: { professionalId: Profess
   }
   if (state.status === "loading") return <Skeleton className="h-40 w-full rounded-2xl" />;
   if (state.status !== "ready") return <StorageStatusBanner state={state} />;
+  if (card === null) return <p className="sr-only">Loading…</p>;
 
   const { booking, name } = entry;
-  const card = existingCardFor(state.cards, booking.category);
-  if (card !== null) {
-    return (
-      <EditableCard
-        card={card}
-        bookingId={booking.id}
-        professionalId={entry.id}
-        justSaved={created}
-        note={
-          <p className="text-base text-muted-foreground">
-            <span className="font-semibold text-foreground">{name}</span> · {booking.category}
-          </p>
-        }
-      />
-    );
-  }
-  // No card yet: the empty editor opens straight away. Nothing is invented for them.
   return (
-    <div className="space-y-5">
-      <p className="text-base text-muted-foreground">
-        <span className="font-semibold text-foreground">{name}</span> · {booking.category}
-      </p>
-      <div>
-        <ScreenHeading>{cardTitle(booking.category)}</ScreenHeading>
-        <p className="mt-2 text-lg text-muted-foreground">No card yet</p>
-      </div>
-      <NewCardEditor
-        category={booking.category}
-        professional={{ id: entry.id, name }}
-        onCreated={() => setCreated(true)}
-        onCancel={() => go({ view: "professionals" })}
-      />
-    </div>
+    <EditableCard
+      card={card}
+      bookingId={booking.id}
+      professionalId={entry.id}
+      note={
+        <p className="text-base text-muted-foreground">
+          <span className="font-semibold text-foreground">{name}</span> · {booking.category}
+        </p>
+      }
+    />
   );
 }

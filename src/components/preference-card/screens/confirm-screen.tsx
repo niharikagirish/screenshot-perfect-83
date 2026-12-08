@@ -53,15 +53,14 @@ export function ConfirmScreen() {
     const result = cards.commitCards((current) => applySavePlan(current, plan));
     if (result.status === "saved") {
       finished.current = true;
-      // Book again and "Your professionals" continue from the saved card to your options.
-      const bookingId =
-        flow.state.status !== "idle" && flow.state.input.entry === "describe"
-          ? journey.bookingId
-          : null;
+      // Book again and "Your professionals" keep their context, so Done knows where to go.
+      const describing = flow.state.status !== "idle" && flow.state.input.entry === "describe";
+      const bookingId = describing ? journey.bookingId : null;
+      const professionalId = describing ? journey.professionalId : null;
       setLastSave({ cardId: plan.card.id });
       review.clear();
       flow.dispatch({ type: "reset" });
-      go({ view: "saved", cardId: plan.card.id, bookingId }, { replace: true });
+      go({ view: "saved", cardId: plan.card.id, bookingId, professionalId }, { replace: true });
       return;
     }
     if (result.status === "changed") {
