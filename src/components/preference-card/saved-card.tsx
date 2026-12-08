@@ -6,10 +6,10 @@ import { cn } from "@/lib/utils";
 import { CategoryIcon } from "./category-icon";
 import { surfaceClass } from "./styles";
 
-const SAMPLE_CARD_IDS = new Set(INITIAL_PREFERENCE_CARDS.map((card) => card.id));
-
+/** Still exactly a seeded sample card (not replaced or edited by the customer). */
 function isSampleCard(card: PreferenceCard): boolean {
-  return SAMPLE_CARD_IDS.has(card.id);
+  const sample = INITIAL_PREFERENCE_CARDS.find((item) => item.id === card.id);
+  return sample !== undefined && JSON.stringify(sample) === JSON.stringify(card);
 }
 
 type Slot = { item: PreferenceItem; kindLabel: string | null };

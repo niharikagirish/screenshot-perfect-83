@@ -54,6 +54,13 @@ export const SCRIPTED_ANSWERS: ReadonlyMap<string, readonly Item[]> = new Map<
       ["preference", "left the floor dry"],
     ],
   ],
+  [
+    "I prefer light pressure and please avoid scented oils.",
+    [
+      ["preference", "light pressure"],
+      ["avoid", "scented oils"],
+    ],
+  ],
   // The brief's free-text inputs.
   [
     "I prefer medium pressure and fragrance-free products.",

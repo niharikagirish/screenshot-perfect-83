@@ -31,6 +31,8 @@ describe("matching professionals to saved preferences", () => {
 
   it("matches a card without a preferred professional, best match first", () => {
     expect(summary(spaCardWithoutProfessional)).toEqual([
+      // Priya is a Spa professional too; Your options shows her separately as preferred.
+      { name: "Priya", matched: ["Medium pressure", "Fragrance-free oil", "Feet first"] },
       { name: "Anita", matched: ["Medium pressure", "Fragrance-free oil", "Feet first"] },
       { name: "Meena", matched: ["Medium pressure", "Feet first"] },
       { name: "Kavya", matched: ["Fragrance-free oil"] },
@@ -51,13 +53,9 @@ describe("matching professionals to saved preferences", () => {
     expect(summary(linkedToAnita)).toEqual(summary(spaCardWithoutProfessional));
   });
 
-  it("only suggests available professionals in the same category", () => {
-    const names = summary(spaCardWithoutProfessional).map((match) => match.name);
-
-    expect(names).not.toContain("Priya"); // Spa, but unavailable
+  it("only suggests professionals in the same category", () => {
     for (const match of matchProfessionals(spaCardWithoutProfessional, SAMPLE_PROFESSIONALS)) {
       expect(match.professional.category).toBe("Spa");
-      expect(match.professional.availabilityStatus).toBe("available");
     }
   });
 
@@ -77,7 +75,12 @@ describe("matching professionals to saved preferences", () => {
     const [reloaded] = loaded.cards;
     expect(reloaded?.preferredProfessional).toBeNull();
     if (!reloaded) return;
-    expect(summary(reloaded).map((match) => match.name)).toEqual(["Anita", "Meena", "Kavya"]);
+    expect(summary(reloaded).map((match) => match.name)).toEqual([
+      "Priya",
+      "Anita",
+      "Meena",
+      "Kavya",
+    ]);
   });
 
   it("never suggests a professional whose profile offers what the customer avoids", () => {

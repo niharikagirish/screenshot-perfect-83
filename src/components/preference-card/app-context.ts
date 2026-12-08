@@ -32,6 +32,17 @@ export interface AppContextValue {
   /** The card saved most recently in this session: only then does "saved" show. */
   lastSave: { cardId: string } | null;
   setLastSave: (save: { cardId: string } | null) => void;
+  /**
+   * A one-off message for one screen, such as "Rahul's card was deleted." on Your
+   * professionals. It goes as soon as the customer moves to another screen.
+   */
+  notice: { view: Screen["view"]; text: string } | null;
+  setNotice: (notice: { view: Screen["view"]; text: string } | null) => void;
+  /**
+   * Reset demo, after the evaluator confirmed: the initial sample cards in storage, and no
+   * unfinished journey, draft, selection or message in memory. False if storage refused.
+   */
+  resetDemo: () => boolean;
   /** Opens a screen; `replace` keeps a transient screen out of the back history. */
   go: (screen: Screen, options?: { replace?: boolean }) => void;
 }

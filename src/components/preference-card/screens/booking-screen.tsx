@@ -8,6 +8,7 @@ import { cn } from "@/lib/utils";
 import { useApp } from "../app-context";
 import { findBooking, professionalFor, type Booking } from "../booking-data";
 import { BookingList } from "../booking-list";
+import { VisitDate } from "../professional-status";
 import { CAPTURE_ISSUE_TEXT } from "../capture-messages";
 import { CategoryIcon } from "../category-icon";
 import { ScreenHeading } from "../screen-heading";
@@ -133,7 +134,7 @@ export function BookingSummary({ booking }: { booking: Booking }) {
       <div className="min-w-0">
         <p className="text-lg font-semibold">{booking.service}</p>
         <p className="text-muted-foreground">
-          {booking.when}
+          <VisitDate booking={booking} />
           {professional !== null ? ` · with ${professional.name}` : ""}
         </p>
       </div>

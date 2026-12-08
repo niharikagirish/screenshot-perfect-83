@@ -1,5 +1,24 @@
 import { Link } from "@tanstack/react-router";
-import { CalendarCheck, ChevronRight, RotateCcw, Users, type LucideIcon } from "lucide-react";
+import {
+  CalendarCheck,
+  ChevronRight,
+  History,
+  RotateCcw,
+  Users,
+  type LucideIcon,
+} from "lucide-react";
+
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
 
 import { searchForScreen, type Screen } from "@/lib/app-navigation";
 import { cn } from "@/lib/utils";
@@ -7,7 +26,7 @@ import { cn } from "@/lib/utils";
 import { ScreenHeading } from "../screen-heading";
 import { StorageStatusBanner } from "../storage-status-banner";
 import { NO_JOURNEY, useApp } from "../app-context";
-import { focusRingClass, surfaceClass } from "../styles";
+import { actionClass, focusRingClass, surfaceClass } from "../styles";
 
 const SCENARIOS: { icon: LucideIcon; title: string; body: string; to: Screen }[] = [
   {
@@ -32,7 +51,7 @@ const SCENARIOS: { icon: LucideIcon; title: string; body: string; to: Screen }[]
 ];
 
 export function HomeScreen() {
-  const { cards, flow, review, journey } = useApp();
+  const { cards, flow, review, journey, notice } = useApp();
   const cardsState = cards.state;
   return (
     <div className="space-y-8">
@@ -84,6 +103,55 @@ export function HomeScreen() {
           ))}
         </ul>
       </nav>
+
+      <div className="flex flex-col items-center gap-2 border-t border-border pt-6">
+        {notice !== null && notice.view === "home" ? (
+          <p role="status" className="font-medium text-success">
+            {notice.text}
+          </p>
+        ) : null}
+        <ResetDemo />
+      </div>
     </div>
+  );
+}
+
+/**
+ * For evaluators: back to the original sample data, only after confirmation. Never
+ * automatic: returning to Home alone changes nothing.
+ */
+function ResetDemo() {
+  const { resetDemo, go } = useApp();
+  return (
+    <AlertDialog>
+      <AlertDialogTrigger className={cn(actionClass.quiet, "text-base")}>
+        <History aria-hidden="true" />
+        Reset demo
+      </AlertDialogTrigger>
+      <AlertDialogContent className="w-[calc(100%-2rem)] max-w-sm rounded-2xl">
+        <AlertDialogHeader>
+          <AlertDialogTitle>Reset the demo?</AlertDialogTitle>
+          <AlertDialogDescription>
+            Cards you created or edited are removed, and the original sample cards come back.
+            Unfinished journeys and selected times are cleared. Sample professionals, bookings and
+            availability stay as they are.
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter className="gap-2">
+          <AlertDialogCancel className={cn(actionClass.secondary, "mt-0")}>
+            Cancel
+          </AlertDialogCancel>
+          <AlertDialogAction
+            className={actionClass.primary}
+            onClick={() => {
+              resetDemo();
+              go({ view: "home" }, { replace: true });
+            }}
+          >
+            Reset demo
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
   );
 }

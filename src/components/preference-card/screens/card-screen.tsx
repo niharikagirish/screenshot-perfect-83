@@ -67,9 +67,17 @@ export function CardScreen({
   cardId: string | null;
   bookingId: BookingId | null;
 }) {
+  const { go } = useApp();
   return (
     <WithSavedCard cardId={cardId}>
-      {(card) => <EditableCard card={card} bookingId={bookingId} professionalId={null} />}
+      {(card) => (
+        <EditableCard
+          card={card}
+          bookingId={bookingId}
+          professionalId={null}
+          onDeleted={() => go({ view: "cards" }, { replace: true })}
+        />
+      )}
     </WithSavedCard>
   );
 }

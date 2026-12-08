@@ -195,7 +195,7 @@ describe("Scripted model: any words go to the model", () => {
     expect(chipsOf("Your spa preferences")).toEqual(["Medium pressure"]);
   });
 
-  it("merges AI preferences into Priya's existing card without losing anything", async () => {
+  it("replaces the preferences on Priya's existing card with the new feedback", async () => {
     window.localStorage.clear();
     await captureWith("Please bring a hot towel for the end.", () =>
       answer([{ kind: "preference", quote: "hot towel for the end" }]),
@@ -203,12 +203,8 @@ describe("Scripted model: any words go to the model", () => {
     expect(await screen.findByText(SAVED_TEXT)).toBeInTheDocument();
     const [card] = storedCards();
     expect(card?.id).toBe(INITIAL_PREFERENCE_CARDS[0]?.id);
-    expect(card?.preferences.map((item) => item.label)).toEqual([
-      "Medium pressure",
-      "Fragrance-free oil",
-      "Feet first",
-      "Swedish technique",
-      "Hot towel for the end",
-    ]);
+    expect(card?.preferredProfessional).toEqual({ id: "priya", name: "Priya" });
+    expect(card?.category).toBe("Spa");
+    expect(card?.preferences.map((item) => item.label)).toEqual(["Hot towel for the end"]);
   });
 });

@@ -1,6 +1,6 @@
 import * as RadioGroupPrimitive from "@radix-ui/react-radio-group";
 
-import { SERVICE_CATEGORIES, type ServiceCategory } from "@/data/sample";
+import { OFFERED_CATEGORIES, type ServiceCategory } from "@/data/sample";
 import { cn } from "@/lib/utils";
 
 import { CategoryIcon } from "./category-icon";
@@ -24,12 +24,12 @@ export function CategoryPicker({
       aria-invalid={invalid || undefined}
       value={value ?? ""}
       onValueChange={(next) => {
-        const category = SERVICE_CATEGORIES.find((item) => item === next);
+        const category = OFFERED_CATEGORIES.find((item) => item === next);
         if (category !== undefined) onChange(category);
       }}
       className="grid grid-cols-2 gap-3"
     >
-      {SERVICE_CATEGORIES.map((category) => (
+      {OFFERED_CATEGORIES.map((category) => (
         <RadioGroupPrimitive.Item
           key={category}
           value={category}

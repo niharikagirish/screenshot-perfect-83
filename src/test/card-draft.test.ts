@@ -335,3 +335,52 @@ describe("applySavePlan", () => {
     expect(existingCardFor([sampleSpaCard], "Kitchen cleaning")).toBeNull();
   });
 });
+
+describe("planSave with replace (the AI feedback flow)", () => {
+  const rahulCard: PreferenceCard = {
+    id: "card-rahul",
+    category: "Men's grooming",
+    preferences: [{ id: "r1", label: "Low fade", quote: "", source: "customer" }],
+    timing: null,
+    frequency: null,
+    preferredProfessional: { id: "rahul", name: "Rahul" },
+  };
+
+  it("replaces only the linked professional's preferences, keeping id, service and link", () => {
+    const draft = apply(keepAll(spaDraft()), [{ type: "set_link", link: true }]);
+    const plan = planSave({ draft, cards: [sampleSpaCard, rahulCard], choice: "replace" });
+    expect(plan?.choice).toBe("replace");
+    expect(plan?.card.id).toBe(sampleSpaCard.id);
+    expect(plan?.card.preferredProfessional).toEqual({ id: "priya", name: "Priya" });
+    expect(plan?.card.preferences.map((item) => item.label)).toEqual([
+      "Fragrance-free oil",
+      "Pressure gentle",
+      "Feet first",
+    ]);
+    if (plan === null) return;
+    const after = applySavePlan([sampleSpaCard, rahulCard], plan);
+    expect(after?.[1]).toBe(rahulCard);
+    expect(after?.[0]?.preferences).toHaveLength(3);
+  });
+
+  it("refuses to apply when the card changed since the plan was made", () => {
+    const draft = apply(keepAll(spaDraft()), [{ type: "set_link", link: true }]);
+    const plan = planSave({ draft, cards: [sampleSpaCard], choice: "replace" });
+    if (plan === null) throw new Error("no plan");
+    const changed = { ...sampleSpaCard, preferences: [] };
+    expect(applySavePlan([changed], plan)).toBeNull();
+  });
+
+  it("never replaces another professional's card for the same service", () => {
+    const anitaSpa: PreferenceCard = {
+      ...sampleSpaCard,
+      id: "card-anita",
+      preferredProfessional: { id: "anita", name: "Anita" },
+    };
+    const draft = apply(keepAll(spaDraft()), [{ type: "set_link", link: true }]);
+    const plan = planSave({ draft, cards: [anitaSpa], choice: "replace" });
+    expect(plan?.choice).toBe("new");
+    if (plan === null) return;
+    expect(applySavePlan([anitaSpa], plan)).toEqual([anitaSpa, plan.card]);
+  });
+});

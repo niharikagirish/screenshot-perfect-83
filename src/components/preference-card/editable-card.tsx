@@ -2,12 +2,14 @@ import { Link } from "@tanstack/react-router";
 import { Plus, Trash2 } from "lucide-react";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 
-import type { PreferenceCard } from "@/data/sample";
+import { PAST_BOOKINGS, type PreferenceCard } from "@/data/sample";
 import { searchForScreen, type BookingId, type ProfessionalId } from "@/lib/app-navigation";
 import { applyCardEdit, editRowsFor, MAX_EDITED_LABEL_LENGTH, type EditRow } from "@/lib/card-edit";
 import { cn } from "@/lib/utils";
 
 import { useApp } from "./app-context";
+import { findBooking } from "./booking-data";
+import { DeleteCardDialog } from "./delete-card-dialog";
 import { cardTitle } from "./card-actions";
 import { SavedCard } from "./saved-card";
 import { ScreenHeading } from "./screen-heading";
@@ -20,9 +22,10 @@ const INPUT_CLASS = cn(
 );
 
 /**
- * A saved card with two actions: "Find similar" (Your options) and "Edit card". Editing
- * happens inline on this screen: change, remove or add preferences, then save explicitly.
- * Cancel leaves the card as it was. The preferred professional is kept.
+ * A saved card with "Book again" (the professional's booking; "Find similar" when the card
+ * has no booking), "Edit card", and a small trash icon to delete it. Editing happens
+ * inline: change, remove or add preferences, then save explicitly; the editor can also
+ * delete the card. Deleting asks first and removes only this card.
  */
 export function EditableCard({
   card,
@@ -30,23 +33,48 @@ export function EditableCard({
   professionalId,
   note,
   justSaved = false,
+  onDeleted,
 }: {
   card: PreferenceCard;
   bookingId: BookingId | null;
   professionalId: ProfessionalId | null;
   /** A short line above the heading, such as the professional's name. */
   note?: ReactNode;
-  /** The card was just created in the empty editor: say it was saved. */
+  /** The card was just created: say it was saved. */
   justSaved?: boolean;
+  /** After a confirmed delete; the screen decides where to go. */
+  onDeleted: () => void;
 }) {
   const headingId = useId();
   const [editing, setEditing] = useState(false);
   const [savedNotice, setSavedNotice] = useState<string | null>(justSaved ? "Card saved" : null);
+  const [problem, setProblem] = useState<string | null>(null);
+  const booking =
+    findBooking(bookingId) ??
+    PAST_BOOKINGS.find((item) => item.professionalId === card.preferredProfessional?.id) ??
+    null;
+  const ownerName = card.preferredProfessional?.name ?? card.category;
 
   return (
     <div className="space-y-5">
       {note}
-      <ScreenHeading id={headingId}>{cardTitle(card.category)}</ScreenHeading>
+      <div className="flex items-start justify-between gap-3">
+        <ScreenHeading id={headingId}>{cardTitle(card.category)}</ScreenHeading>
+        {!editing ? (
+          <DeleteCardDialog
+            card={card}
+            professionalName={ownerName}
+            variant="icon"
+            onDeleted={onDeleted}
+            onFailed={setProblem}
+          />
+        ) : null}
+      </div>
+      {problem !== null ? (
+        <p role="alert" className="font-medium text-destructive">
+          {problem}
+        </p>
+      ) : null}
       {editing ? (
         <CardEditor
           card={card}
@@ -55,6 +83,15 @@ export function EditableCard({
             setSavedNotice(saved ? "Changes saved" : null);
           }}
           onCancel={() => setEditing(false)}
+          deleteAction={
+            <DeleteCardDialog
+              card={card}
+              professionalName={ownerName}
+              variant="button"
+              onDeleted={onDeleted}
+              onFailed={setProblem}
+            />
+          }
         />
       ) : (
         <>
@@ -67,20 +104,20 @@ export function EditableCard({
           <div className="flex flex-col gap-3">
             <Link
               to="/"
-              search={searchForScreen({
-                view: "matches",
-                cardId: card.id,
-                bookingId,
-                professionalId,
-              })}
+              search={searchForScreen(
+                booking !== null
+                  ? { view: "book-again", bookingId: booking.id }
+                  : { view: "matches", cardId: card.id, bookingId: null, professionalId },
+              )}
               className={cn(actionClass.primary, "w-full")}
             >
-              Find similar
+              {booking !== null ? "Book again" : "Find similar"}
             </Link>
             <button
               type="button"
               onClick={() => {
                 setSavedNotice(null);
+                setProblem(null);
                 setEditing(true);
               }}
               className={cn(actionClass.secondary, "w-full")}
@@ -100,10 +137,13 @@ function CardEditor({
   card,
   onDone,
   onCancel,
+  deleteAction,
 }: {
   card: PreferenceCard;
   onDone: (saved: boolean) => void;
   onCancel: () => void;
+  /** The editor's "Delete card" action. */
+  deleteAction: ReactNode;
 }) {
   const { cards } = useApp();
   const addId = useId();
@@ -260,6 +300,7 @@ function CardEditor({
         <button type="button" onClick={onCancel} className={cn(actionClass.secondary, "w-full")}>
           Cancel
         </button>
+        {deleteAction}
       </div>
     </form>
   );

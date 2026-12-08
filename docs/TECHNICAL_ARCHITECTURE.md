@@ -14,13 +14,14 @@ Back to the [README](../README.md).
 | -------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
 | `src/routes/index.tsx`                                   | The single home route; validates the search parameters.                                                                       |
 | `src/components/preference-card/`                        | App shell, screens (`screens/`), card views and the inline editor (`editable-card.tsx`).                                      |
-| `src/lib/app-navigation.ts`                              | Screen model, URL search parameters (`view`, `booking`, `category`, `card`, `pro`, `avail`) and Back targets.                 |
+| `src/lib/app-navigation.ts`                              | Screen model, URL search parameters (`view`, `booking`, `category`, `card`, `pro`, `who`, `at`) and Back targets.             |
 | `src/lib/extract-preferences.functions.ts`               | Server function `extractPreferences` (POST).                                                                                  |
 | `src/lib/ai/gateway.server.ts`                           | **Server only.** Gateway call, prompt, JSON schema, `isAiConfigured()`. Loaded only by dynamic import inside server handlers. |
 | `src/lib/extract-preferences.ts`                         | `runExtraction`: safety, validation, grounding and routing.                                                                   |
 | `src/lib/complaint-signals.ts`                           | Local complaint rules.                                                                                                        |
 | `src/lib/preference-domain.ts`, `extraction-contract.ts` | Grounding rules, kinds and labels.                                                                                            |
-| `src/lib/card-draft.ts`                                  | Drafts, save plan and merging (no duplicates, no removal).                                                                    |
+| `src/lib/card-draft.ts`                                  | Drafts and the save plan: new feedback replaces the professional's card (same id), only if it is unchanged since read.        |
+| `src/lib/sample-availability.ts`, `src/hooks/use-now.ts` | Sample times from the browser's local clock: future, within 48 hours; `useNow` avoids SSR mismatches.                         |
 | `src/lib/card-edit.ts`                                   | Inline edit rules (keep, change, add, remove; at least one chip; at most 80 characters).                                      |
 | `src/lib/preference-storage.ts`                          | `localStorage` read and write, validation, corruption backup.                                                                 |
 | `src/lib/preference-matching.ts`                         | Matching with avoid and negation.                                                                                             |
@@ -32,6 +33,8 @@ Back to the [README](../README.md).
 - The storage is seeded with Priya's Spa card on first run.
 - Each item is checked when it is read. Unreadable data is copied to `preference-card:corrupted-backup:*` before a confirmed reset.
 - A write that would replace a card that changed since it was read (for example, from another tab) is refused.
+- **Reset demo** (`resetDemoStorage`) removes every `preference-card:` key and writes the seeded cards again.
+- Deleting a card removes only that card; selected times are kept in the URL, never in card storage.
 
 ## Lovable hosting
 

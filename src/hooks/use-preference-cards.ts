@@ -5,6 +5,7 @@ import {
   backUpAndResetStorage,
   loadPreferenceCards,
   parseStoredCards,
+  resetDemoStorage,
   savePreferenceCards,
   type StorageLoadResult,
 } from "@/lib/preference-storage";
@@ -53,6 +54,8 @@ export interface UsePreferenceCards {
   commitCards: (update: (current: PreferenceCard[]) => PreferenceCard[] | null) => CommitResult;
   /** Deletes one card (after the customer has confirmed). */
   deleteCard: (cardId: string) => CommitResult;
+  /** Reset demo (after the evaluator has confirmed): back to the initial sample cards. */
+  resetDemo: () => boolean;
 }
 
 type CurrentStoredValue = "corrupted" | "readable" | "empty" | "unavailable";
@@ -158,5 +161,11 @@ export function usePreferenceCards(): UsePreferenceCards {
     [commitCards],
   );
 
-  return { state, reload, recoverCorruptedStorage, commitCards, deleteCard };
+  const resetDemo = useCallback((): boolean => {
+    const result = resetDemoStorage();
+    reload();
+    return result.ok;
+  }, [reload]);
+
+  return { state, reload, recoverCorruptedStorage, commitCards, deleteCard, resetDemo };
 }

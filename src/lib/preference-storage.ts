@@ -272,3 +272,34 @@ export function backUpAndResetStorage(now: Date = new Date()): StorageResetResul
   }
   return { ok: true, backupKey };
 }
+
+/** Everything the prototype keeps in this browser starts with this prefix. */
+export const STORAGE_KEY_PREFIX = "preference-card:";
+
+export type DemoResetResult =
+  { ok: true; cards: PreferenceCard[] } | { ok: false; reason: "no_browser" | "write_failed" };
+
+/**
+ * Reset demo, only after the evaluator confirms it: removes every key this prototype
+ * stored (cards, and any backup copies, so no old card survives under another key), then
+ * writes the initial sample cards. Deterministic and repeatable. Professionals, bookings
+ * and availability are sample data in code (availability follows the current date), so
+ * there is nothing else to restore.
+ */
+export function resetDemoStorage(): DemoResetResult {
+  const storage = getStorage();
+  if (storage === null) return { ok: false, reason: "no_browser" };
+  try {
+    const keys: string[] = [];
+    for (let index = 0; index < storage.length; index += 1) {
+      const key = storage.key(index);
+      if (key !== null && key.startsWith(STORAGE_KEY_PREFIX)) keys.push(key);
+    }
+    for (const key of keys) storage.removeItem(key);
+    const cards = cloneInitialCards();
+    storage.setItem(STORAGE_KEY, serialise(cards));
+    return { ok: true, cards };
+  } catch {
+    return { ok: false, reason: "write_failed" };
+  }
+}

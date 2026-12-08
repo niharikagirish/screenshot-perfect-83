@@ -1,4 +1,10 @@
-import { PAST_BOOKINGS, SERVICE_CATEGORIES, type ServiceCategory } from "@/data/sample";
+import {
+  OFFERED_CATEGORIES,
+  PAST_BOOKINGS,
+  SAMPLE_PROFESSIONALS,
+  type ServiceCategory,
+} from "@/data/sample";
+import { isSlotKey } from "@/lib/sample-availability";
 
 /**
  * Top-level screens of the Preference Card prototype. Every screen lives in the home
@@ -6,7 +12,7 @@ import { PAST_BOOKINGS, SERVICE_CATEGORIES, type ServiceCategory } from "@/data/
  * the browser's back button moves between screens.
  *
  * Three journeys start from Home: after a recent booking (booking → worked),
- * book again (book-again → wait, or matches / describe → … → saved → matches) and your
+ * book again (book-again → choose → appointment, or matches) and your
  * professionals (professionals → professional, or describe → … → saved for a professional
  * with no card). Only screens that are actually built are listed. An unknown or invalid value falls
  * back to Home: the URL is never trusted to open a screen that does not exist. Screens
@@ -21,7 +27,8 @@ export const APP_VIEWS = [
   "booking",
   "worked",
   "book-again",
-  "wait",
+  "choose",
+  "appointment",
   "result",
   "confirm",
   "saved",
@@ -53,15 +60,11 @@ export interface HomeSearch {
   card?: string;
   /** A past professional, for the professional screen. */
   pro?: ProfessionalId;
-  /**
-   * Book again only, developer-only: `avail=available` previews the booking's professional
-   * as free this Saturday. No customer-facing control sets it. Sample data only.
-   */
-  avail?: Availability;
+  /** Any sample professional, for the time selector and its confirmation. */
+  who?: string;
+  /** A sample slot, "YYYY-MM-DDTHH:MM" in the customer's local time. */
+  at?: string;
 }
-
-/** Synthetic availability of a past professional for this Saturday. */
-export type Availability = "available" | "unavailable";
 
 /** The screen plus the parameters it uses. */
 export type Screen =
@@ -74,15 +77,23 @@ export type Screen =
       professionalId?: ProfessionalId | null;
     }
   | { view: "booking"; bookingId: BookingId | null }
-  | {
-      view: "book-again";
-      bookingId: BookingId | null;
-      /** Developer-only `avail` URL override; null (customers) uses the sample data. */
-      availability?: Availability | null;
-    }
+  | { view: "book-again"; bookingId: BookingId | null }
   | { view: "worked"; bookingId: BookingId | null }
-  /** Book again: the prototype's "Wait for {name}" confirmation. Nothing is booked. */
-  | { view: "wait"; bookingId: BookingId | null }
+  /** The date and time selector for one professional. Nothing is booked. */
+  | {
+      view: "choose";
+      professionalId: string | null;
+      bookingId?: BookingId | null;
+      /** The slot selected before, if any (for example after Back from the confirmation). */
+      slotKey?: string | null;
+    }
+  /** The prototype confirmation of a selected slot. Nothing is booked. */
+  | {
+      view: "appointment";
+      professionalId: string | null;
+      slotKey: string | null;
+      bookingId?: BookingId | null;
+    }
   | {
       view: "saved";
       cardId: string | null;
@@ -91,6 +102,7 @@ export type Screen =
       professionalId?: ProfessionalId | null;
     }
   | { view: "card"; cardId: string | null; bookingId?: BookingId | null }
+  /** Your options. Without a card (Book again, no card yet), the options are service-based. */
   | {
       view: "matches";
       cardId: string | null;
@@ -107,7 +119,8 @@ const BOOKING_VIEWS: readonly AppView[] = [
   "booking",
   "worked",
   "book-again",
-  "wait",
+  "choose",
+  "appointment",
   "describe",
   "saved",
   "card",
@@ -132,8 +145,13 @@ function isProfessionalId(value: unknown): value is ProfessionalId {
   );
 }
 
+function isSampleProfessionalId(value: unknown): value is string {
+  return typeof value === "string" && SAMPLE_PROFESSIONALS.some((item) => item.id === value);
+}
+
 function isServiceCategory(value: unknown): value is ServiceCategory {
-  return typeof value === "string" && SERVICE_CATEGORIES.some((category) => category === value);
+  // Only services offered to customers: Kitchen cleaning is not.
+  return typeof value === "string" && OFFERED_CATEGORIES.some((category) => category === value);
 }
 
 /**
@@ -162,9 +180,11 @@ export function parseHomeSearch(raw: Record<string, unknown>): HomeSearch {
   ) {
     search.pro = raw["pro"];
   }
-  const avail = raw["avail"];
-  if (view === "book-again" && (avail === "available" || avail === "unavailable")) {
-    search.avail = avail;
+  if ((view === "choose" || view === "appointment") && isSampleProfessionalId(raw["who"])) {
+    search.who = raw["who"];
+  }
+  if ((view === "choose" || view === "appointment") && isSlotKey(raw["at"])) {
+    search.at = raw["at"];
   }
   return search;
 }
@@ -182,10 +202,22 @@ export function screenFromSearch(search: HomeSearch): Screen {
       };
     case "booking":
     case "worked":
-    case "wait":
-      return { view, bookingId: search.booking ?? null };
     case "book-again":
-      return { view, bookingId: search.booking ?? null, availability: search.avail ?? null };
+      return { view, bookingId: search.booking ?? null };
+    case "choose":
+      return {
+        view,
+        professionalId: search.who ?? null,
+        bookingId: search.booking ?? null,
+        slotKey: search.at ?? null,
+      };
+    case "appointment":
+      return {
+        view,
+        professionalId: search.who ?? null,
+        slotKey: search.at ?? null,
+        bookingId: search.booking ?? null,
+      };
     case "saved":
       return {
         view,
@@ -236,13 +268,14 @@ export function searchForScreen(screen: Screen): HomeSearch {
     }
     case "booking":
     case "worked":
-    case "wait":
+    case "book-again":
       return withBooking({ view: screen.view }, screen.bookingId);
-    case "book-again": {
-      const search = withBooking({ view: screen.view }, screen.bookingId);
-      return screen.availability === null || screen.availability === undefined
-        ? search
-        : { ...search, avail: screen.availability };
+    case "choose":
+    case "appointment": {
+      const search: HomeSearch = withBooking({ view: screen.view }, screen.bookingId);
+      if (screen.professionalId !== null) search.who = screen.professionalId;
+      if (screen.slotKey !== null && screen.slotKey !== undefined) search.at = screen.slotKey;
+      return search;
     }
     case "saved": {
       const search = withBooking(
@@ -310,8 +343,17 @@ export function parentScreen(screen: Screen, captureScreen: Screen | null): Scre
     case "confirm":
       // The card preview goes back to where the customer wrote their words.
       return captureScreen ?? { view: "home" };
-    case "wait":
-      return { view: "book-again", bookingId: screen.bookingId };
+    case "choose":
+      return screen.bookingId === null || screen.bookingId === undefined
+        ? { view: "home" }
+        : { view: "book-again", bookingId: screen.bookingId };
+    case "appointment":
+      return {
+        view: "choose",
+        professionalId: screen.professionalId,
+        bookingId: screen.bookingId ?? null,
+        slotKey: screen.slotKey,
+      };
     case "saved":
       return { view: "cards" };
     case "card":

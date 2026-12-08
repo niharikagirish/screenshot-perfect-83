@@ -1,34 +1,16 @@
 import { Link } from "@tanstack/react-router";
 import { CircleCheck } from "lucide-react";
 
-import {
-  searchForScreen,
-  type BookingId,
-  type ProfessionalId,
-  type Screen,
-} from "@/lib/app-navigation";
+import { searchForScreen, type BookingId, type ProfessionalId } from "@/lib/app-navigation";
 import { cn } from "@/lib/utils";
 
 import { useApp } from "../app-context";
+import { doneTarget } from "../card-actions";
 import { CardView } from "../card-view";
 import { SavedCard } from "../saved-card";
 import { ScreenHeading } from "../screen-heading";
 import { actionClass } from "../styles";
 import { WithSavedCard } from "./card-screen";
-
-/**
- * Where Done goes after a save: "Your professionals" back to the list, Book again on to
- * Your options for the booking, and after a recent booking, Home.
- */
-export function doneTarget(
-  cardId: string,
-  bookingId: BookingId | null,
-  professionalId: ProfessionalId | null,
-): Screen {
-  if (professionalId !== null) return { view: "professionals" };
-  if (bookingId !== null) return { view: "matches", cardId, bookingId };
-  return { view: "home" };
-}
 
 /**
  * The confirmation after a real extraction and a confirmed save: "Preference Card saved",

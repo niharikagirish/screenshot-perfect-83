@@ -1,11 +1,11 @@
 import { Link } from "@tanstack/react-router";
 import { ChevronRight } from "lucide-react";
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 
 import { Skeleton } from "@/components/ui/skeleton";
 import { PAST_BOOKINGS } from "@/data/sample";
 import { searchForScreen, type ProfessionalId, type Screen } from "@/lib/app-navigation";
-import { existingCardFor } from "@/lib/card-draft";
+import { cardForProfessional } from "@/lib/card-draft";
 import { cn } from "@/lib/utils";
 
 import { useApp } from "../app-context";
@@ -39,13 +39,18 @@ function professionalTarget(booking: Booking, id: ProfessionalId, hasCard: boole
 
 /** Entry C, step 1: the professionals from past sample bookings, and whether you have a card. */
 export function ProfessionalsScreen() {
-  const { cards } = useApp();
+  const { cards, notice } = useApp();
   const state = cards.state;
   return (
     <div className="space-y-5">
       <div>
         <ScreenHeading>Your professionals</ScreenHeading>
       </div>
+      {notice !== null && notice.view === "professionals" ? (
+        <p role="status" className="font-medium text-success">
+          {notice.text}
+        </p>
+      ) : null}
       {state.status === "loading" ? (
         <Skeleton className="h-40 w-full rounded-2xl" />
       ) : state.status !== "ready" ? (
@@ -53,7 +58,7 @@ export function ProfessionalsScreen() {
       ) : (
         <ul className="space-y-3">
           {bookedProfessionals().map(({ booking, id, name }) => {
-            const hasCard = existingCardFor(state.cards, booking.category) !== null;
+            const hasCard = cardForProfessional(state.cards, id) !== null;
             return (
               <li key={id}>
                 <Link
@@ -99,17 +104,19 @@ export function ProfessionalsScreen() {
  * screen opens instead: nothing is invented for them.
  */
 export function ProfessionalScreen({ professionalId }: { professionalId: ProfessionalId | null }) {
-  const { cards, go } = useApp();
+  const { cards, go, setNotice } = useApp();
   const state = cards.state;
   const entry = bookedProfessionals().find((item) => item.id === professionalId) ?? null;
   const card =
-    entry !== null && state.status === "ready"
-      ? existingCardFor(state.cards, entry.booking.category)
-      : null;
+    entry !== null && state.status === "ready" ? cardForProfessional(state.cards, entry.id) : null;
+  // Set by a confirmed delete: the list is next, not the capture screen.
+  const deleted = useRef(false);
   const needsCapture = entry !== null && state.status === "ready" && card === null;
 
   useEffect(() => {
-    if (needsCapture) go(professionalTarget(entry.booking, entry.id, false), { replace: true });
+    if (needsCapture && !deleted.current) {
+      go(professionalTarget(entry.booking, entry.id, false), { replace: true });
+    }
   }, [needsCapture, entry, go]);
 
   if (entry === null) {
@@ -136,6 +143,11 @@ export function ProfessionalScreen({ professionalId }: { professionalId: Profess
       card={card}
       bookingId={booking.id}
       professionalId={entry.id}
+      onDeleted={() => {
+        deleted.current = true;
+        setNotice({ view: "professionals", text: `${name}'s card was deleted.` });
+        go({ view: "professionals" }, { replace: true });
+      }}
       note={
         <p className="text-base text-muted-foreground">
           <span className="font-semibold text-foreground">{name}</span> · {booking.category}

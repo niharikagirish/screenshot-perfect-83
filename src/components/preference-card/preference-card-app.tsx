@@ -14,6 +14,7 @@ import { BookAgainScreen } from "./screens/book-again-screen";
 import { BookingScreen } from "./screens/booking-screen";
 import { CardScreen } from "./screens/card-screen";
 import { CardsScreen } from "./screens/cards-screen";
+import { AppointmentScreen, ChooseScreen } from "./screens/choose-screen";
 import { ConfirmScreen } from "./screens/confirm-screen";
 import { DescribeScreen } from "./screens/describe-screen";
 import { HomeScreen } from "./screens/home-screen";
@@ -22,7 +23,6 @@ import { ProfessionalScreen, ProfessionalsScreen } from "./screens/professionals
 import { ResultScreen } from "./screens/result-screen";
 import { SavedScreen } from "./screens/saved-screen";
 import { StorageRecoveryScreen } from "./screens/storage-recovery-screen";
-import { WaitScreen } from "./screens/wait-screen";
 import { WorkedScreen } from "./screens/worked-screen";
 
 const SCREEN_LABELS: Record<Screen["view"], string> = {
@@ -33,7 +33,8 @@ const SCREEN_LABELS: Record<Screen["view"], string> = {
   booking: "Your rating",
   worked: "What you liked",
   "book-again": "Book again",
-  wait: "Next slot",
+  choose: "Choose a time",
+  appointment: "Time selected",
   result: "Result",
   confirm: "Saving",
   saved: "Saved card",
@@ -73,9 +74,7 @@ function ScreenContent({ screen }: { screen: Screen }) {
         />
       );
     case "book-again":
-      return (
-        <BookAgainScreen bookingId={screen.bookingId} availability={screen.availability ?? null} />
-      );
+      return <BookAgainScreen bookingId={screen.bookingId} />;
     case "result":
       return <ResultScreen />;
     case "confirm":
@@ -88,8 +87,23 @@ function ScreenContent({ screen }: { screen: Screen }) {
           professionalId={screen.professionalId ?? null}
         />
       );
-    case "wait":
-      return <WaitScreen bookingId={screen.bookingId} />;
+    case "choose":
+      return (
+        <ChooseScreen
+          key={`${screen.professionalId ?? ""}|${screen.slotKey ?? ""}`}
+          professionalId={screen.professionalId}
+          bookingId={screen.bookingId ?? null}
+          slotKey={screen.slotKey ?? null}
+        />
+      );
+    case "appointment":
+      return (
+        <AppointmentScreen
+          professionalId={screen.professionalId}
+          slotKey={screen.slotKey}
+          bookingId={screen.bookingId ?? null}
+        />
+      );
     case "matches":
       return <MatchesScreen cardId={screen.cardId} bookingId={screen.bookingId ?? null} />;
     default:
@@ -116,6 +130,7 @@ export function PreferenceCardApp({
   const [draft, setDraft] = useState<ReviewDraft | null>(null);
   const [journeyContext, setJourneyContext] = useState<JourneyContext>(NO_JOURNEY);
   const [lastSave, setLastSave] = useState<AppContextValue["lastSave"]>(null);
+  const [notice, setNotice] = useState<AppContextValue["notice"]>(null);
   const mainRef = useRef<HTMLDivElement>(null);
 
   const go = useCallback<AppContextValue["go"]>(
@@ -145,9 +160,36 @@ export function PreferenceCardApp({
     [journeyContext],
   );
 
+  const { resetDemo: resetCards } = cards;
+  const { dispatch: flowDispatch } = flow;
+  const resetDemo = useCallback((): boolean => {
+    const ok = resetCards();
+    // Unfinished journeys and temporary state go too, whatever storage did.
+    flowDispatch({ type: "reset" });
+    setDraft(null);
+    setJourneyContext(NO_JOURNEY);
+    setLastSave(null);
+    setNotice({
+      view: "home",
+      text: ok ? "The demo was reset." : "The demo couldn't be reset in this browser.",
+    });
+    return ok;
+  }, [resetCards, flowDispatch]);
+
   const value = useMemo<AppContextValue>(
-    () => ({ cards, flow, review, go, journey, lastSave, setLastSave }),
-    [cards, flow, review, go, journey, lastSave],
+    () => ({
+      cards,
+      flow,
+      review,
+      go,
+      journey,
+      lastSave,
+      setLastSave,
+      notice,
+      setNotice,
+      resetDemo,
+    }),
+    [cards, flow, review, go, journey, lastSave, notice, resetDemo],
   );
 
   // A focus target changes with the screen, and also when the result screen moves from
@@ -156,6 +198,11 @@ export function PreferenceCardApp({
     screen.view === "result" ? flow.state.status : ""
   }`;
   const previousFocusKey = useRef(focusKey);
+  // A message belongs to one screen: moving to any other screen clears it.
+  useEffect(() => {
+    setNotice((current) => (current !== null && current.view !== screen.view ? null : current));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [focusKey]);
   useEffect(() => {
     if (previousFocusKey.current === focusKey) return;
     previousFocusKey.current = focusKey;

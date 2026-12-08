@@ -20,9 +20,11 @@ const FAILURE_TEXT: Record<Extract<CommitResult, { status: "failed" }>["reason"]
 /**
  * Saving, between a valid extraction and the saved card. The card is saved automatically
  * (there is no separate preview to confirm), then the saved screen shows it once. With a
- * card already saved for the service, the new preferences are added to it: nothing on it
- * is removed or replaced, and preferences already on it aren't added twice. If the browser
- * refuses, nothing is saved and the customer can try again.
+ * card already saved for this professional, the new feedback REPLACES its preferences:
+ * the card keeps its id, service and professional, and holds only the newly extracted
+ * preferences and avoid instructions. No other card changes. Nothing is written until the
+ * extraction succeeded; if the browser refuses, the old card stays as it was, no success
+ * is shown, and the customer can try again.
  */
 export function ConfirmScreen() {
   const { review, cards, flow, go, journey, setLastSave } = useApp();
@@ -42,7 +44,7 @@ export function ConfirmScreen() {
   const plan: SavePlan | null = useMemo(
     () =>
       draft !== null && cardList !== null
-        ? planSave({ draft, cards: cardList, choice: "merge" })
+        ? planSave({ draft, cards: cardList, choice: "replace" })
         : null,
     [draft, cardList],
   );

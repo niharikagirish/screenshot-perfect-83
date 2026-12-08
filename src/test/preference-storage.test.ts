@@ -6,6 +6,7 @@ import {
   STORAGE_KEY,
   backUpAndResetStorage,
   loadPreferenceCards,
+  resetDemoStorage,
   savePreferenceCards,
 } from "@/lib/preference-storage";
 
@@ -274,5 +275,36 @@ describe("Preference Card storage", () => {
         reason: "storage_error",
       });
     });
+  });
+});
+
+describe("Reset demo storage", () => {
+  afterEach(() => window.localStorage.clear());
+
+  it("removes every prototype key and writes the initial sample cards, the same each time", () => {
+    savePreferenceCards([cardWithoutProfessional]);
+    window.localStorage.setItem(`${CORRUPTED_BACKUP_KEY_PREFIX}x`, "old");
+    window.localStorage.setItem("unrelated-key", "kept");
+
+    expect(resetDemoStorage()).toEqual({ ok: true, cards: INITIAL_PREFERENCE_CARDS });
+    const first = window.localStorage.getItem(STORAGE_KEY);
+    expect(resetDemoStorage().ok).toBe(true);
+    expect(window.localStorage.getItem(STORAGE_KEY)).toBe(first);
+
+    const load = loadPreferenceCards();
+    expect(load.status).toBe("ready");
+    expect(load.cards).toEqual(INITIAL_PREFERENCE_CARDS);
+    expect(Object.keys(window.localStorage).sort()).toEqual([STORAGE_KEY, "unrelated-key"]);
+  });
+
+  it("reports a failed write instead of claiming a reset", () => {
+    const setItem = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new DOMException("full", "QuotaExceededError");
+    });
+    try {
+      expect(resetDemoStorage()).toEqual({ ok: false, reason: "write_failed" });
+    } finally {
+      setItem.mockRestore();
+    }
   });
 });

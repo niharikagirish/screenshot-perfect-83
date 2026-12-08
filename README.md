@@ -12,11 +12,11 @@ Customers repeat the same instructions at every visit ("medium pressure", "no sc
 
 Home ("Tell us how you like it done.") has exactly three cards:
 
-| Entry | Card                                                                | Purpose                                           |
-| ----- | ------------------------------------------------------------------- | ------------------------------------------------- |
-| A     | After a recent booking · "Rate your visit and save what you liked." | Rate, describe, get a card.                       |
-| B     | Book again · "Find someone who'll do it your way."                  | Priya isn't free: wait, or find someone like her. |
-| C     | Your professionals · "See who has a Preference Card."               | See, edit or create each professional's card.     |
+| Entry | Card                                                                | Purpose                                       |
+| ----- | ------------------------------------------------------------------- | --------------------------------------------- |
+| A     | After a recent booking · "Rate your visit and save what you liked." | Rate, describe, get a card.                   |
+| B     | Book again · "Find someone who'll do it your way."                  | Pick a time, or find someone like Priya.      |
+| C     | Your professionals · "See who has a Preference Card."               | See, edit or create each professional's card. |
 
 ### Entry A: after a recent booking
 
@@ -27,23 +27,28 @@ Home ("Tell us how you like it done.") has exactly three cards:
    - "Build my card" is grey and disabled until there is text, and it submits once.
 4. **Real AI extraction** on the server, then validation, then the save.
 5. **A separate confirmation screen:** heading "Preference Card saved", the card "Your spa preferences" with its chips (including any "Avoid …" chips), "Preferred professional: Priya" and one **Done** button (back to Home). It appears only after the extraction succeeded and the browser confirmed the save.
+   - **New feedback replaces the card.** If the professional already has a card, the new extraction becomes that card's whole preference list (avoid items included): "I prefer light pressure and please avoid scented oils." leaves only Light pressure and Avoid scented oils. The card keeps its id, professional and service, and other professionals' cards are untouched. The old card changes only after extraction succeeded and the browser confirmed the save.
 6. Vague words, another service, AI unavailable, a timeout or an invalid AI answer keep the customer on the capture screen with an inline message and their words kept. Nothing is saved.
 
-### Entry B: book again (unavailable scenario only)
+### Entry B: book again
 
-1. Book again → **Swedish massage · Priya**.
-2. "Priya isn't available this Saturday." with "Next free: Monday 14 December · 10:00 AM" (synthetic), and two actions:
-   - **Wait for Priya:** a prototype confirmation of her next sample slot ("Priya's next available slot", Swedish massage, Monday 14 December · 10:00 AM). It says clearly that it is a prototype selection only and **nothing has been booked**; there is no booking-success message. Done returns Home.
-   - **Find someone like Priya:** the app checks the browser's saved cards.
-     - **Card exists (default, Priya's sample Spa card):** straight to **Your options**.
-     - **No card:** the same capture component as Entry A, about Priya and Spa (no rating step) → real AI → the separate "Preference Card saved" confirmation → **Done** → Your options. Your options never appears before the save succeeded.
-3. **Your options** (both branches end here): Priya first, as **your preferred professional** and a valid option (never shown as an error): rating, "Unavailable Saturday · next free Monday 14 December · 10:00 AM" and **Wait for Priya**. Then "Or someone like Priya": at most two alternatives, each with a sample rating, next free slot, a truthful "N of M preferences match" count and **Choose**. A match never counts a preference the professional's profile contradicts ("avoid" items included). Choosing is a prototype selection; nothing is booked.
+Book again lists Priya (Swedish massage), Rahul (Men's grooming) and Sunita (Bathroom cleaning), each with "Last visit …" and "Next free: …". Kitchen deep clean is not offered anywhere.
 
-There is no availability switch for customers.
+**Sample availability.** Each professional has two or three sample times a day. Times are worked out in the browser from its local clock and time zone (no fixed dates): only future times (at least 30 minutes ahead) within the next 48 hours, so today's times while any remain, then tomorrow and the day after. The same times show on every screen and after a refresh. Nothing is booked.
+
+**Choosing a time** (one selector for every professional, alternatives included): date buttons, the times for that date underneath, the earliest marked "Earliest available", the selection shown, and one **Continue**. Nothing is preselected. Continue opens "Time selected" with the professional, date and time, and says no appointment has been booked.
+
+1. **Swedish massage · Priya:** "Priya isn't available at your selected time." (the sample's usual 10:00 AM, which Priya never has), her earliest available time and her other times within 48 hours. Two actions:
+   - **Choose Priya's next available slot** → the time selector → "Time selected".
+   - **Find someone like Priya** → Your options:
+     - **With a Preference Card** (Priya's is seeded): Priya first as **your preferred professional** with her next time (never shown as an error), then "Or someone like Priya": up to two alternatives with ratings, "N of M preferences match" and their earliest time.
+     - **Without a card:** "Other spa professionals", clearly labelled as based on the service only, with no match counts and no invented preferences, plus a link to create a card.
+2. **Rahul or Sunita (available):** "{name} is available", the earliest time and other times. If the professional has a card it is shown with **Continue with {name}** (no new card asked for); otherwise "No Preference Card for {name} yet." with Continue and **Create a Preference Card**. After a delete or Reset demo the no-card view shows again.
 
 ### Entry C: your professionals
 
-- **Priya · Spa** ("Preference card saved"): her card with **Find similar** and **Edit card**. Editing is inline: change, remove (bin button) or add chips, then **Save changes** or **Cancel**. Changes persist.
+- **Each professional with a card** ("Preference card saved"): **Book again**, **Edit card** and a small bin icon to delete the card (also "Delete card" inside the editor). Delete asks for confirmation, removes only that card and returns the professional to "No card yet", ready for a new card.
+- **Priya · Spa** ("Preference card saved"): her card with **Book again** and **Edit card**. Editing is inline: change, remove (bin button) or add chips, then **Save changes** or **Cancel**. Changes persist.
 - **Sunita · Bathroom cleaning** ("No card yet"), the presentation walkthrough:
   1. Select Sunita. Card creation starts directly: "What did you like about Sunita?" / "Tell us what Sunita did well.", with an empty text box.
   2. Type freely, or tap an optional example: "Clean bathroom surfaces thoroughly." or "Avoid strongly scented cleaning products." (illustrative phrases, not facts about Sunita).
@@ -66,7 +71,7 @@ AI capture (free text → AI → card) and manual editing (Edit card on a saved 
   - complaints are caught locally before the model is called, and by the model's own flag after.
 - **No fallback:** there is no demo mode and no sample card. Without the key, the customer sees an inline message and nothing is saved.
 
-**Live verification status:** the live model **has not been called from this repository's environment**, because no `LOVABLE_API_KEY` is available here. All AI tests use a scripted model. See "Testing" below and [docs/AI_AND_SAFETY.md](docs/AI_AND_SAFETY.md).
+**Live verification status:** the live model **has not been called from this repository's environment**, because no `LOVABLE_API_KEY` is available here. The project owner reports that extraction gives appropriate preferences in Lovable Preview. All AI tests use a scripted model. See "Testing" below and [docs/AI_AND_SAFETY.md](docs/AI_AND_SAFETY.md).
 
 ## Failure and retry behaviour
 
@@ -117,7 +122,7 @@ Errors are shown inline on the capture screen, under the customer's words, which
 ```sh
 bun install --frozen-lockfile
 bunx vite dev --host 127.0.0.1 --port 8080   # http://127.0.0.1:8080
-bunx vitest run                              # 380 tests: unit, storage, AI contract, journeys
+bunx vitest run                              # 407 tests: unit, storage, availability, AI contract, journeys
 bunx tsc --noEmit
 bunx eslint .
 bun run build                                # default build (cloudflare-module preset)
@@ -127,26 +132,16 @@ bun run build                                # default build (cloudflare-module 
 
 **Screenshots.** Presentation screenshots of saved cards were taken against a production build pointed (with `LOVABLE_AI_GATEWAY_URL`) at a local **scripted** gateway with a placeholder key. They show the real app path (server function → gateway request for `google/gemini-3.1-flash-lite` → validation → save), but the answers were scripted, not the live model's.
 
-### Reset browser storage
+### Reset demo
 
-- **DevTools:** Application → Local Storage → delete `preference-card:sample-v1`, then refresh. Priya's sample card comes back.
-- **Console:** `localStorage.removeItem("preference-card:sample-v1"); location.reload()`
+Home has a quiet **Reset demo** control under the three cards. After confirmation it restores the seeded data (Priya's Spa card), removes created cards, reverts edits, clears unfinished journeys and returns to Home with "The demo was reset." It is never automatic, can be repeated, and leaves only `preference-card:sample-v1` in storage (other `preference-card:` keys, including corruption backups, are removed). Availability is recalculated from the current time.
 
 ### Test Entry B with and without a card
 
-- **With a card:** reset storage (Priya's card is seeded), then Book again → Swedish massage · Priya → Find someone like Priya → Your options.
-- **Without a card:**
-  1. In the console, run `localStorage.setItem("preference-card:sample-v1", JSON.stringify({version: 2, cards: []}))` and refresh.
-  2. Repeat the steps above. The capture screen appears first.
-  3. After a successful save, the "Preference Card saved" confirmation appears; **Done** opens Your options.
-- **Wait for Priya:** from the Swedish massage screen or from Your options; a prototype confirmation, nothing is booked.
-- **Automated:** `src/test/journeys.test.tsx` → "Entry B: book again" covers both branches, Wait for Priya, and Priya shown as the preferred option (not an error). There are no test controls in the customer interface: tests seed `localStorage` directly.
-
-### Test Priya available and unavailable (no customer toggle)
-
-- Customers always see the sample data: Priya is **unavailable**.
-- **Developer-only:** open `/?view=book-again&booking=booking-spa&avail=available` to preview the available view (slot, card, "Continue with Priya", "Sample availability · Nothing is booked."). Nothing in the app links to it.
-- **Automated:** covered in the journey tests.
+- **With a card:** Reset demo, then Book again → Swedish massage · Priya → Find someone like Priya → Your options (matched to the card).
+- **Without a card:** Your professionals → Priya → delete her card, then repeat: Your options shows service-based alternatives with no match counts.
+- **Choose a time:** "Choose Priya's next available slot", or "Choose a time with …" on any option → date → time → Continue → "Time selected" (nothing booked).
+- **Automated:** `src/test/journeys.test.tsx` ("Entry B: book again", "Deleting a professional's card", "Reset demo") runs with a fixed clock. There are no test controls in the customer interface.
 
 ### Test Sunita's and Priya's cards
 
@@ -166,11 +161,13 @@ Summary; details are in [docs/TECHNICAL_ARCHITECTURE.md](docs/TECHNICAL_ARCHITEC
 
 ## Known limitations
 
-- **Live AI not yet verified:** it needs Lovable Preview with Lovable AI enabled.
+- **Live AI:** the project owner reports that extraction works in Lovable Preview; it has not been called from this repository's environment (no key here), and no live results are recorded in the repo.
 - **Matching:** no synonyms, Hindi or Hinglish.
 - **Complaint rules:** a fixed rule set plus the model's flag, so some cases may be missed or over-flagged.
 - **Edited and created chips:** stored as typed, with no AI check.
 - **Browser-only storage:** no sign-in, no server store, no rate limiting.
+- **Sample availability:** times come from a fixed daily pattern per professional, shifted to the browser's clock; the "selected time" Priya misses is the sample's usual 10:00 AM.
+- **Kitchen cleaning:** no longer offered to customers, but still a category in the AI contract.
 - **Nothing real is booked:** no booking, payment, messaging or support handoff.
 
 ## Future iterations

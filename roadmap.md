@@ -1,7 +1,8 @@
 - [x] Stage 1: quote and safety rules with tests; local sample-card storage.
 - [x] Stage 2: grounded extraction server function through the Lovable AI Gateway, safety routing and matching.
-- [x] Stage 3 MVP: three entry points; rating → capture → separate "Preference Card saved" confirmation; low-rating and complaint safety; Book again with Wait for Priya and Find someone like Priya (automatic card / no-card branching to Your options, Priya kept as the preferred option); Your professionals with inline editing and Find similar, and the same AI capture for Sunita and Rahul; "avoid" preferences respected in grounding and matching.
+- [x] Stage 3 MVP: three entry points; rating → capture → separate "Preference Card saved" confirmation; low-rating and complaint safety; Book again with Find someone like Priya (Priya kept as the preferred option); Your professionals with inline editing and Find similar, and the same AI capture for Sunita and Rahul; "avoid" preferences respected in grounding and matching.
 - [x] Lovable-ready: real AI only (no demo mode), `google/gemini-3.1-flash-lite`, inline failure and retry states, verified against both Lovable publish presets.
+- [x] MVP refinements: new feedback replaces a professional's card; Reset demo; sample availability relative to the browser's clock (48 hours) with a date and time selector; Book again recognises saved cards; service-based alternatives without a card; delete a card; Kitchen deep clean removed.
 - [ ] Run the test inputs against the live model in Lovable Preview and record the results (not done yet: no key in this repository's environment).
 - [ ] Synonym-aware matching that still respects avoid instructions.
 - [ ] Hindi/Hinglish and voice input.

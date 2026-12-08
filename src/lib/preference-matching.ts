@@ -71,8 +71,9 @@ function relate(preference: PreferenceItem, tag: string): "covers" | "contradict
 }
 
 /**
- * Returns available professionals in the card's category whose tags cover at least one
- * of the customer's preferences and contradict none of them (a professional tagged "deep
+ * Returns professionals in the card's category (all have sample slots in the next 48
+ * hours) whose tags cover at least one of the customer's preferences and contradict none
+ * of them (a professional tagged "deep
  * tissue" is never suggested to someone who wants to avoid deep tissue), best match first
  * (then by rating, then by name). Only the same words count: synonyms are not understood.
  */
@@ -81,10 +82,7 @@ export function matchProfessionals(
   professionals: readonly SampleProfessional[],
 ): ProfessionalMatch[] {
   return professionals
-    .filter(
-      (professional) =>
-        professional.category === card.category && professional.availabilityStatus === "available",
-    )
+    .filter((professional) => professional.category === card.category)
     .filter(
       (professional) =>
         !card.preferences.some((preference) =>

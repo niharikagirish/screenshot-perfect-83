@@ -7,9 +7,10 @@ import { cn } from "@/lib/utils";
 
 import { professionalFor } from "./booking-data";
 import { CategoryIcon } from "./category-icon";
+import { NextFreeText, VisitDate } from "./professional-status";
 import { focusRingClass, surfaceClass } from "./styles";
 
-/** Synthetic past bookings as links to the given screen. */
+/** Synthetic past bookings as links to the given screen, with each professional's next slot. */
 export function BookingList({ view }: { view: "booking" | "book-again" }) {
   return (
     <ul className="space-y-3">
@@ -32,7 +33,14 @@ export function BookingList({ view }: { view: "booking" | "book-again" }) {
                   {booking.service}
                   {professional !== null ? ` · ${professional.name}` : ""}
                 </span>
-                <span className="mt-0.5 block text-muted-foreground">{booking.when}</span>
+                <span className="mt-0.5 block text-muted-foreground">
+                  Last visit <VisitDate booking={booking} />
+                </span>
+                {professional !== null && view === "book-again" ? (
+                  <span className="mt-0.5 block text-base text-primary-strong">
+                    <NextFreeText professional={professional} />
+                  </span>
+                ) : null}
               </span>
               <ChevronRight aria-hidden="true" className="size-5 shrink-0 text-muted-foreground" />
             </Link>

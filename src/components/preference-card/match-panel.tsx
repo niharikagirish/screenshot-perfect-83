@@ -1,47 +1,35 @@
+import { Link } from "@tanstack/react-router";
 import { CalendarCheck2, Star } from "lucide-react";
 
-import { SAMPLE_PROFESSIONALS, type PreferenceCard } from "@/data/sample";
-import { matchProfessionals } from "@/lib/preference-matching";
+import { useNow } from "@/hooks/use-now";
+import { searchForScreen, type BookingId } from "@/lib/app-navigation";
+import { earliestSlot } from "@/lib/sample-availability";
 import { cn } from "@/lib/utils";
 
+import type { Alternative } from "./alternatives";
 import { SlotText } from "./professional-status";
 import { actionClass, surfaceClass } from "./styles";
 
-/** Alternatives shown, so the list stays easy to scan. */
-const MAX_ALTERNATIVES = 2;
-
-/**
- * Up to two sample professionals whose profiles mention the card's preferences, from the
- * existing matcher, unchanged: a preference only counts as matched when the profile
- * supports it, and never when it contradicts an avoid preference. Nothing is booked or
- * assigned. `excludeId` only hides the professional already shown above as the customer's
- * own; it is never an input to matching. With `onChoose`, each alternative can be chosen
- * as a prototype selection.
- */
+/** Alternatives with rating, earliest sample slot, a match count (only with a card) and a choice. */
 export function MatchPanel({
-  card,
-  excludeId = null,
-  selectedId = null,
-  onChoose,
+  alternatives,
+  total,
+  bookingId,
 }: {
-  card: PreferenceCard;
-  excludeId?: string | null;
-  selectedId?: string | null;
-  onChoose?: (professionalId: string) => void;
+  alternatives: readonly Alternative[];
+  /** Preferences on the card; null without a card. */
+  total: number | null;
+  bookingId: BookingId | null;
 }) {
-  const total = card.preferences.length;
-  const matches = matchProfessionals(card, SAMPLE_PROFESSIONALS)
-    .filter((match) => match.professional.id !== excludeId)
-    .slice(0, MAX_ALTERNATIVES);
-
+  const now = useNow();
   return (
     <div className="space-y-4">
       <section aria-label="Matching professionals">
-        {matches.length === 0 ? (
+        {alternatives.length === 0 ? (
           <p className="text-lg text-muted-foreground">No one else matches your card yet.</p>
         ) : (
           <ul className="grid gap-3 md:grid-cols-2">
-            {matches.map(({ professional, matchedPreferences }) => (
+            {alternatives.map(({ professional, matched }) => (
               <li key={professional.id} className={cn(surfaceClass, "p-5")}>
                 <div className="flex items-start justify-between gap-3">
                   <p className="text-xl font-semibold tracking-tight">{professional.name}</p>
@@ -51,32 +39,34 @@ export function MatchPanel({
                     <span className="sr-only"> out of 5</span>
                   </p>
                 </div>
-                <p className="mt-2 inline-block rounded-full bg-success-surface px-3 py-1 font-medium text-success">
-                  {matchedPreferences.length} of {total} preferences match
-                </p>
+                {matched !== null && total !== null ? (
+                  <p className="mt-2 inline-block rounded-full bg-success-surface px-3 py-1 font-medium text-success">
+                    {matched} of {total} preferences match
+                  </p>
+                ) : null}
                 <p className="mt-3 flex items-start gap-2 text-foreground">
                   <CalendarCheck2
                     aria-hidden="true"
                     className="mt-0.5 size-5 shrink-0 text-success"
                   />
                   <span>
-                    <span className="font-medium text-success">Free</span>{" "}
-                    <SlotText availability={professional.availability} />
+                    <span className="font-medium text-success">Earliest</span>{" "}
+                    {now !== null ? (
+                      <SlotText slot={earliestSlot(professional.id, now)} now={now} />
+                    ) : null}
                   </span>
                 </p>
-                {onChoose !== undefined ? (
-                  <button
-                    type="button"
-                    aria-pressed={selectedId === professional.id}
-                    onClick={() => onChoose(professional.id)}
-                    className={cn(
-                      selectedId === professional.id ? actionClass.primary : actionClass.secondary,
-                      "mt-4 w-full",
-                    )}
-                  >
-                    {selectedId === professional.id ? "Chosen" : `Choose ${professional.name}`}
-                  </button>
-                ) : null}
+                <Link
+                  to="/"
+                  search={searchForScreen({
+                    view: "choose",
+                    professionalId: professional.id,
+                    bookingId,
+                  })}
+                  className={cn(actionClass.secondary, "mt-4 w-full")}
+                >
+                  Choose a time with {professional.name}
+                </Link>
               </li>
             ))}
           </ul>

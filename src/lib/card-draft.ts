@@ -211,7 +211,12 @@ export function reviewStatus(draft: ReviewDraft): ReviewStatus {
 
 // --- Saving ---------------------------------------------------------------------------
 
-export type SaveChoice = "merge" | "separate";
+/**
+ * How a new extraction meets an existing card: "replace" (the AI feedback flow) swaps the
+ * card's preferences for the new ones, keeping its id, service and professional; "merge"
+ * adds to them; "separate" keeps a second card.
+ */
+export type SaveChoice = "merge" | "separate" | "replace";
 
 export type Placement = "preference" | "timing" | "frequency";
 
@@ -241,6 +246,36 @@ export interface SavePlan {
   professional: { before: PreferredProfessional | null; after: PreferredProfessional | null };
   /** The card as it will be saved. */
   card: PreferenceCard;
+}
+
+/** The saved card linked to a professional, if any. */
+export function cardForProfessional(
+  cards: readonly PreferenceCard[],
+  professionalId: string,
+): PreferenceCard | null {
+  return cards.find((card) => card.preferredProfessional?.id === professionalId) ?? null;
+}
+
+/**
+ * The card a draft is saved into: the card of the draft's professional when it is linked
+ * to one; otherwise (or when that professional has none yet) the service's card that
+ * belongs to no other professional. Another professional's card is never chosen.
+ */
+export function targetCardFor(
+  cards: readonly PreferenceCard[],
+  draft: Pick<ReviewDraft, "category" | "linkProfessional" | "linkableProfessional">,
+): PreferenceCard | null {
+  const professional = draft.linkProfessional ? draft.linkableProfessional : null;
+  if (professional !== null) {
+    const own = cardForProfessional(cards, professional.id);
+    if (own !== null) return own;
+    return (
+      cards.find(
+        (card) => card.category === draft.category && card.preferredProfessional === null,
+      ) ?? null
+    );
+  }
+  return existingCardFor(cards, draft.category);
 }
 
 /** The first saved card for a service, which a new draft can be added to. */
@@ -287,9 +322,10 @@ export function planSave({
 }): SavePlan | null {
   if (!reviewStatus(draft).canContinue) return null;
 
-  const existing = existingCardFor(cards, draft.category);
+  const existing = targetCardFor(cards, draft);
   if (existing !== null && choice === null) return null;
   const merging = existing !== null && choice === "merge";
+  const replacing = existing !== null && choice === "replace";
   const planChoice: SavePlan["choice"] = existing === null ? "new" : (choice ?? "separate");
 
   const base: PreferenceCard = merging
@@ -297,14 +333,17 @@ export function planSave({
         ...existing,
         preferences: [...existing.preferences],
       }
-    : {
-        id: newId("card"),
-        category: draft.category,
-        preferences: [],
-        timing: null,
-        frequency: null,
-        preferredProfessional: null,
-      };
+    : replacing
+      ? // Same card (id, service, professional), with only the new preferences.
+        { ...existing, preferences: [], timing: null, frequency: null }
+      : {
+          id: newId("card"),
+          category: draft.category,
+          preferences: [],
+          timing: null,
+          frequency: null,
+          preferredProfessional: null,
+        };
 
   const seen = new Set(cardItems(base).map(sameness));
   const slotFilledBefore = { timing: base.timing !== null, frequency: base.frequency !== null };
@@ -360,7 +399,7 @@ export function planSave({
     added.push({ item, kind, placement: "preference" });
   }
 
-  const before = merging ? existing.preferredProfessional : null;
+  const before = merging || replacing ? existing.preferredProfessional : null;
   const after =
     draft.linkProfessional && draft.linkableProfessional !== null
       ? { ...draft.linkableProfessional }
@@ -370,13 +409,25 @@ export function planSave({
   return {
     category: draft.category,
     choice: planChoice,
-    targetCard: merging ? existing : null,
+    targetCard: merging || replacing ? existing : null,
     added,
     alreadyOnCard,
     staying: merging ? cardItems(existing) : [],
     removed: draft.extracted.filter((item) => item.decision === "remove"),
     professional: { before, after },
     card: base,
+  };
+}
+
+/** The lookup fields of the draft a plan was made from. */
+function planDraftKey(
+  plan: SavePlan,
+): Pick<ReviewDraft, "category" | "linkProfessional" | "linkableProfessional"> {
+  const professional = plan.professional.after;
+  return {
+    category: plan.category,
+    linkProfessional: professional !== null,
+    linkableProfessional: professional,
   };
 }
 
@@ -389,21 +440,17 @@ export function applySavePlan(
   cards: readonly PreferenceCard[],
   plan: SavePlan,
 ): PreferenceCard[] | null {
-  const existingNow = existingCardFor(cards, plan.category);
-
-  if (plan.choice === "merge") {
-    if (
-      plan.targetCard === null ||
-      existingNow === null ||
-      JSON.stringify(existingNow) !== JSON.stringify(plan.targetCard)
-    ) {
-      return null;
-    }
-    return cards.map((card) => (card.id === plan.targetCard?.id ? plan.card : card));
+  if (plan.choice === "merge" || plan.choice === "replace") {
+    const target = plan.targetCard;
+    const targetNow = target === null ? null : cards.find((card) => card.id === target.id);
+    if (target === null || targetNow === undefined || targetNow === null) return null;
+    if (JSON.stringify(targetNow) !== JSON.stringify(target)) return null;
+    // Only the target card changes; every other card stays exactly as it was.
+    return cards.map((card) => (card.id === target.id ? plan.card : card));
   }
 
-  // "new" was planned with no card for this service; one appearing since is a change.
-  if (plan.choice === "new" && existingNow !== null) return null;
+  // "new" was planned with no card to save into; one appearing since is a change.
+  if (plan.choice === "new" && targetCardFor(cards, planDraftKey(plan)) !== null) return null;
   if (cards.some((card) => card.id === plan.card.id)) return null;
   return [...cards, plan.card];
 }
