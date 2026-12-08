@@ -14,18 +14,22 @@ import {
 import {
   dayKey,
   dayMonth,
-  findSlot,
   relativeDay,
   slotLabel,
   slotsByDay,
-  slotsFor,
   timeOfDay,
   type Slot,
 } from "@/lib/sample-availability";
 import { cn } from "@/lib/utils";
 
 import { useApp } from "../app-context";
-import { professionalById, serviceFor } from "../booking-data";
+import {
+  BEST_AVAILABLE,
+  findBooking,
+  professionalById,
+  serviceFor,
+  slotsForWho,
+} from "../booking-data";
 import { ScreenHeading } from "../screen-heading";
 import { actionClass, focusRingClass, surfaceClass } from "../styles";
 
@@ -142,12 +146,13 @@ export function SlotPicker({
  * a professional's screen in "Your professionals".
  */
 export function SlotSelector({
-  professional,
+  who,
   bookingId,
   returnTo = null,
   initialKey = null,
 }: {
-  professional: SampleProfessional;
+  /** A professional's id, or Best available (`BEST_AVAILABLE`) for the booking's service. */
+  who: string;
   bookingId: BookingId | null;
   /** Opened from "Your professionals": the confirmation's Back returns there. */
   returnTo?: ProfessionalId | null;
@@ -157,7 +162,7 @@ export function SlotSelector({
   const now = useNow();
   const [selectedKey, setSelectedKey] = useState<string | null>(initialKey);
   if (now === null) return <Skeleton className="h-48 w-full rounded-2xl" />;
-  const slots = slotsFor(professional.id, now);
+  const slots = slotsForWho(who, findBooking(bookingId), now);
   const selected = slots.find((slot) => slot.key === selectedKey) ?? null;
 
   return (
@@ -185,7 +190,7 @@ export function SlotSelector({
             if (selected === null) return;
             go({
               view: "appointment",
-              professionalId: professional.id,
+              professionalId: who,
               slotKey: selected.key,
               bookingId,
               returnTo,
@@ -201,7 +206,27 @@ export function SlotSelector({
   );
 }
 
-/** "Choose a time with {name}": the date and time selector on its own screen. */
+/** Who the selector is for: a named professional, or Best available (no name, no rating). */
+interface Target {
+  who: string;
+  professional: SampleProfessional | null;
+  service: string;
+}
+
+function resolveTarget(professionalId: string | null, bookingId: BookingId | null): Target | null {
+  if (professionalId === BEST_AVAILABLE) {
+    const booking = findBooking(bookingId);
+    return booking === null
+      ? null
+      : { who: BEST_AVAILABLE, professional: null, service: booking.service };
+  }
+  const professional = professionalById(professionalId);
+  return professional === null
+    ? null
+    : { who: professional.id, professional, service: serviceFor(professional) };
+}
+
+/** "Choose a time with {name}" (or "Choose a time" for Best available): the selector. */
 export function ChooseScreen({
   professionalId,
   bookingId,
@@ -213,16 +238,23 @@ export function ChooseScreen({
   slotKey: string | null;
   returnTo: ProfessionalId | null;
 }) {
-  const professional = professionalById(professionalId);
-  if (professional === null) return <MissingProfessional />;
+  const target = resolveTarget(professionalId, bookingId);
+  if (target === null) return <MissingProfessional />;
   return (
     <div className="space-y-6">
       <div>
-        <ScreenHeading>Choose a time with {professional.name}</ScreenHeading>
-        <p className="mt-2 text-lg text-muted-foreground">{serviceFor(professional)}</p>
+        <ScreenHeading>
+          {target.professional !== null
+            ? `Choose a time with ${target.professional.name}`
+            : "Choose a time"}
+        </ScreenHeading>
+        <p className="mt-2 text-lg text-muted-foreground">
+          {target.service}
+          {target.professional === null ? " · Best available" : ""}
+        </p>
       </div>
       <SlotSelector
-        professional={professional}
+        who={target.who}
         bookingId={bookingId}
         returnTo={returnTo}
         initialKey={slotKey}
@@ -244,8 +276,8 @@ export function AppointmentScreen({
   returnTo: ProfessionalId | null;
 }) {
   const now = useNow();
-  const professional = professionalById(professionalId);
-  if (professional === null) return <MissingProfessional />;
+  const target = resolveTarget(professionalId, bookingId);
+  if (target === null) return <MissingProfessional />;
   if (now === null) {
     return (
       <div className="space-y-5">
@@ -254,20 +286,28 @@ export function AppointmentScreen({
       </div>
     );
   }
-  const slot = slotKey === null ? null : findSlot(professional.id, slotKey, now);
+  const { professional } = target;
+  const slot =
+    slotKey === null
+      ? null
+      : (slotsForWho(target.who, findBooking(bookingId), now).find(
+          (item) => item.key === slotKey,
+        ) ?? null);
   if (slot === null) {
-    // Passed, or never one of this professional's sample slots: never confirm it.
+    // Passed, or never one of these sample slots: never confirm it.
     return (
       <div className="space-y-5">
         <ScreenHeading>That time is no longer available</ScreenHeading>
         <p className="text-lg text-muted-foreground">
-          Please choose another time with {professional.name}.
+          {professional !== null
+            ? `Please choose another time with ${professional.name}.`
+            : "Please choose another time."}
         </p>
         <Link
           to="/"
           search={searchForScreen({
             view: "choose",
-            professionalId: professional.id,
+            professionalId: target.who,
             bookingId,
             returnTo,
           })}
@@ -285,16 +325,22 @@ export function AppointmentScreen({
         <CalendarCheck2 aria-hidden="true" className="mt-0.5 size-6 shrink-0 text-primary" />
         <dl className="min-w-0 space-y-2">
           <div>
-            <dt className="text-base text-muted-foreground">Professional</dt>
-            <dd className="flex items-center gap-2 font-semibold">
-              {professional.name}
-              <span className="inline-flex items-center gap-1 text-base font-medium">
-                <Star aria-hidden="true" className="size-4 fill-current text-primary" />
-                {professional.rating.toFixed(1)}
-                <span className="sr-only"> out of 5</span>
-              </span>
-            </dd>
-            <dd className="text-base">{serviceFor(professional)}</dd>
+            <dt className="text-base text-muted-foreground">
+              {professional !== null ? "Professional" : "Service"}
+            </dt>
+            {professional !== null ? (
+              <dd className="flex items-center gap-2 font-semibold">
+                {professional.name}
+                <span className="inline-flex items-center gap-1 text-base font-medium">
+                  <Star aria-hidden="true" className="size-4 fill-current text-primary" />
+                  {professional.rating.toFixed(1)}
+                  <span className="sr-only"> out of 5</span>
+                </span>
+              </dd>
+            ) : (
+              <dd className="font-semibold">Best available</dd>
+            )}
+            <dd className="text-base">{target.service}</dd>
           </div>
           <div>
             <dt className="text-base text-muted-foreground">Date</dt>

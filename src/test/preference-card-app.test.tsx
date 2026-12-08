@@ -17,7 +17,7 @@ describe("Preference Card app", () => {
   it("shows Home with the one-line prototype disclaimer", async () => {
     renderApp();
     expect(
-      await screen.findByRole("heading", { level: 1, name: "Tell us how you like it done." }),
+      await screen.findByRole("heading", { level: 1, name: "Preference Card MVP" }),
     ).toBeInTheDocument();
     expect(screen.getByText(FOOTER_DISCLAIMER)).toBeInTheDocument();
     expect(FOOTER_DISCLAIMER).toBe("Concept prototype · Not affiliated with UC");
@@ -30,15 +30,18 @@ describe("Preference Card app", () => {
   it("opens all three journeys from Home as real links", async () => {
     renderApp();
     const journeys = await screen.findByRole("navigation", { name: "Ways to start" });
-    expect(
-      within(journeys)
-        .getAllByRole("link")
-        .map((link) => link.textContent),
-    ).toEqual([
-      expect.stringContaining("After a recent booking"),
-      expect.stringContaining("Book again"),
-      expect.stringContaining("Your professionals"),
+    const links = within(journeys).getAllByRole("link");
+    expect(links.map((link) => link.getAttribute("aria-label"))).toEqual([
+      "Explore journey: Entry A, After service completion",
+      "Explore journey: Entry B, Book again",
+      "Explore journey: Entry C, Your professionals",
     ]);
+    // Each tile's purple action reads "Explore journey"; only Entry C is a proposed feature.
+    for (const link of links) expect(link).toHaveTextContent("Explore journey");
+    expect(screen.getByText("Save preferences. Make repeat bookings personal.")).toBeVisible();
+    const proposed = within(journeys).getAllByText("Proposed feature");
+    expect(proposed).toHaveLength(1);
+    expect(proposed[0]?.closest("li")).toHaveTextContent("Your professionals");
     expect(within(journeys).queryByText("Coming soon")).toBeNull();
   });
 
@@ -52,7 +55,7 @@ describe("Preference Card app", () => {
   it("falls back to Home for an unknown view", async () => {
     renderApp("/?view=unknown");
     expect(
-      await screen.findByRole("heading", { level: 1, name: "Tell us how you like it done." }),
+      await screen.findByRole("heading", { level: 1, name: "Preference Card MVP" }),
     ).toBeInTheDocument();
   });
 
@@ -86,14 +89,14 @@ describe("Preference Card app", () => {
 
     act(() => router.history.back());
     expect(
-      await screen.findByRole("heading", { level: 1, name: "Tell us how you like it done." }),
+      await screen.findByRole("heading", { level: 1, name: "Preference Card MVP" }),
     ).toBeInTheDocument();
 
     act(() => router.history.forward());
     await screen.findByRole("heading", { level: 1, name: "Book again" });
     fireEvent.click(screen.getByRole("link", { name: "Back to Home" }));
     expect(
-      await screen.findByRole("heading", { level: 1, name: "Tell us how you like it done." }),
+      await screen.findByRole("heading", { level: 1, name: "Preference Card MVP" }),
     ).toBeInTheDocument();
   });
 

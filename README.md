@@ -10,13 +10,13 @@ Customers repeat the same instructions at every visit ("medium pressure", "no sc
 
 ## The three entry points
 
-Home ("Tell us how you like it done.") has exactly three cards:
+Home is headed "Preference Card MVP" with "Save preferences. Make repeat bookings personal." It has three white tiles, each with an icon and a purple **Explore journey →** action, and a visible **Reset demo** below them:
 
-| Entry | Card                                                                | Purpose                                         |
-| ----- | ------------------------------------------------------------------- | ----------------------------------------------- |
-| A     | After a recent booking · "Rate your visit and save what you liked." | Rate, describe, get a card.                     |
-| B     | Book again · "Find someone who'll do it your way."                  | Pick a service, then a professional and a time. |
-| C     | Your professionals · "See who has a Preference Card."               | Book a professional; a card is optional.        |
+| Entry | Tile                                         | Purpose                                                    |
+| ----- | -------------------------------------------- | ---------------------------------------------------------- |
+| A     | After service completion                     | Rate, describe, get a card.                                |
+| B     | Book again                                   | Book a service: a previous professional or Best available. |
+| C     | Your professionals (label: Proposed feature) | Book a professional; a card is optional.                   |
 
 ### Entry A: after a recent booking
 
@@ -37,21 +37,23 @@ Home ("Tell us how you like it done.") has exactly three cards:
 **The date and time selector** (one for every professional, alternatives included): date buttons, that date's times underneath, the next available slot highlighted and labelled "Next available" (never selected for the customer), "Selected: …" only once the customer picks a time, and one **Continue**. Continue opens "Time selected" with the professional, date and time: "Prototype only. No appointment has been booked."
 
 1. **Book again** lists only the services completed before, with their last booking date ("Swedish massage · Last booked Yesterday, 7 December"). No professional names or availability. Kitchen deep clean is not offered anywhere.
-2. A service shows **Your previous professional** and **Best available** (the highest-rated other professional for the service), each with their next available slot.
-3. **Rahul or Sunita (available):** **Book with Rahul** or **Book with Arjun** (Best available); both open the selector directly. No Preference Card is asked for.
-4. **Priya (unavailable):** "Priya isn't available right now." with her next available slot, then:
-   - **Check Priya's next available slot** → the selector with her next slot highlighted; any other slot can be chosen.
-   - **Find someone like Priya** → "Someone like Priya":
-     - **With her Preference Card** (seeded): Anita and Meena, each with a genuine "N of M preferences match" count, any preference their profile conflicts with ("Doesn't fit: …"), and their next available slot.
-     - **Without a card:** the existing AI card creation about Priya → "Preference Card saved" → **Done** → Anita and Meena, matched to the new card.
-   - **Book with Anita** (Best available) → the selector, with no card needed.
+2. A service shows **Your previous professional** (name, rating, next available slot) and **Best available**: a service-led option with **no professional's name, profile or rating**, only its earliest available time (the earliest across the service's other professionals). **Book best available** opens the date and time selector ("Choose a time", "{service} · Best available") and the usual "Time selected" confirmation ("Service: Best available").
+3. **Sunita (available):** **Book with Sunita** is an optional choice beside Best available; both open the selector directly. No Preference Card is asked for.
+4. **Priya and Rahul (unavailable):** "{name} isn't available right now." with their next available slot, then, in order:
+   1. **Check {name}'s next available slot** → the selector with their next slot highlighted; any other slot can be chosen.
+   2. **Find someone like {name}** → "Someone like {name}" (Anita and Meena for Priya; Arjun and Dev for Rahul):
+      - **With a Preference Card:** straight to the matches, each with a genuine "N of M preferences match" count, any preference their profile conflicts with ("Doesn't fit: …"), and their next available slot.
+      - **Without a card:** the existing AI card creation → "Preference Card saved" → **Done** → the matches for the new card.
+   3. **Book best available** → the selector, with no card needed.
+
+Professional names appear only for the previous professional and in similar-professional matches.
 
 ### Entry C: your professionals (professional-oriented)
 
 Your professionals lists Priya · Spa, Rahul · Men's grooming and Sunita · Bathroom cleaning, with "Preference card saved" or "No card yet".
 
-- **Rahul or Sunita (available):** their screen shows the date and time selector directly ("Choose a date and time", slots, **Continue** → "Time selected"; Back returns to the professional). Below it, an optional **Preference Card**: "You don't need one to book." **Create a Preference Card** opens the existing AI capture ("What did you like about Sunita?"); after "Preference Card saved", **Done** returns to the professional, where the card now shows.
-- **Priya (unavailable):** "Priya isn't available right now." and her next available slot in one line, then **Choose Priya's next available slot** (the selector) and **Find someone like Priya** (her saved card → Anita and Meena; no card → the AI card creation, save, then Anita and Meena).
+- **Sunita (available):** her screen shows the date and time selector directly ("Choose a date and time", slots, **Continue** → "Time selected"; Back returns to the professional). Below it, an optional **Preference Card**: "You don't need one to book." **Create a Preference Card** opens the existing AI capture ("What did you like about Sunita?"); after "Preference Card saved", **Done** returns to the professional, where the card now shows.
+- **Priya and Rahul (unavailable, as in Book again):** "{name} isn't available right now." and their next available slot in one line, then **Choose {name}'s next available slot** (the selector) and **Find someone like {name}** (their saved card → the matches; no card → the AI card creation, save, then the matches).
 - **A saved card** shows below, with **Edit card** (inline: change, remove or add chips, then **Save changes** or **Cancel**) and a small bin icon to delete it (also "Delete card" in the editor). Delete asks first, removes only that card, and returns to Your professionals with "No card yet"; a new card can be created.
 
 AI capture (free text → AI → card) and manual editing (Edit card on a saved card) stay separate.
@@ -120,7 +122,7 @@ Errors are shown inline on the capture screen, under the customer's words, which
 ```sh
 bun install --frozen-lockfile
 bunx vite dev --host 127.0.0.1 --port 8080   # http://127.0.0.1:8080
-bunx vitest run                              # 412 tests: unit, storage, availability, AI contract, journeys
+bunx vitest run                              # 413 tests: unit, storage, availability, AI contract, journeys
 bunx tsc --noEmit
 bunx eslint .
 bun run build                                # default build (cloudflare-module preset)

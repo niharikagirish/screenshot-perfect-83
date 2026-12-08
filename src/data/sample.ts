@@ -180,7 +180,7 @@ export interface PastBooking {
    * customer's own clock, so the sample never shows a stale or future visit.
    */
   daysAgo: number;
-  /** This booking's professional isn't available right now (the sample's unavailable case). */
+  /** This booking's professional isn't available right now (Priya and Rahul in the sample). */
   unavailable?: boolean;
 }
 
@@ -191,7 +191,7 @@ export const PAST_BOOKINGS = [
     service: "Swedish massage",
     professionalId: "priya",
     daysAgo: 1,
-    // The sample's unavailable scenario: Priya isn't available right now.
+    // The sample's unavailable scenarios: Priya and Rahul aren't available right now.
     unavailable: true,
   },
   {
@@ -200,6 +200,8 @@ export const PAST_BOOKINGS = [
     service: "Men's grooming",
     professionalId: "rahul",
     daysAgo: 21,
+    // Unavailable too: "Find someone like Rahul" works the same way as for Priya.
+    unavailable: true,
   },
   {
     id: "booking-bathroom",

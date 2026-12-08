@@ -12,7 +12,7 @@ import { failingModel, scriptedAnswer } from "./scripted-model";
 // AI Gateway; every rule after the model runs for real. They are not live-AI evidence.
 vi.mock("@/lib/extract-preferences.functions", () => ({ extractPreferences: vi.fn() }));
 
-const HOME = "Tell us how you like it done.";
+const HOME = "Preference Card MVP";
 /** A moment given as Asia/Kolkata wall-clock time (UTC+5:30) on a December 2026 day. */
 function kolkata(day: number, hours: number, minutes = 0): Date {
   return new Date(Date.UTC(2026, 11, day, hours, minutes) - 330 * 60_000);
@@ -479,43 +479,103 @@ describe("Entry B: book again (service-oriented)", () => {
     expect(screen.queryByText(/Kitchen/)).toBeNull();
   });
 
-  it("offers Rahul (available) or Best available; both open the date and time selector", async () => {
+  /** The Best available option: service-led, with no professional's name or rating. */
+  function bestOption() {
+    return screen.getByRole("region", { name: "Best available" });
+  }
+  const OTHER_NAMES = /Anita|Meena|Arjun|Dev|Leela|Ritu/;
+
+  it("offers Sunita (available) beside an unnamed Best available; both open the selector", async () => {
     emptyStorage();
     renderApp("/?view=book-again");
-    fireEvent.click(await screen.findByRole("link", { name: /Men's grooming/ }));
-    await heading("Men's grooming");
-    const rahul = option("Your previous professional", "Rahul");
+    fireEvent.click(await screen.findByRole("link", { name: /Bathroom cleaning/ }));
+    await heading("Bathroom cleaning");
+    const sunita = option("Your previous professional", "Sunita");
     await waitFor(() =>
-      expect(rahul).toHaveTextContent("Next available: Today, 9 December · 10:00 AM"),
+      expect(sunita).toHaveTextContent("Next available: Today, 9 December · 9:00 AM"),
     );
-    const best = option("Best available", "Arjun");
-    expect(best).toHaveTextContent("Next available: Today, 9 December · 9:00 AM");
+    const best = bestOption();
+    // The earliest time across the service's other professionals, with no name or rating.
+    await waitFor(() =>
+      expect(best).toHaveTextContent("Earliest available: Today, 9 December · 8:30 AM"),
+    );
+    expect(best).not.toHaveTextContent(OTHER_NAMES);
+    expect(best).not.toHaveTextContent(/out of 5|\d\.\d/);
+    expect(screen.queryByText(OTHER_NAMES)).toBeNull();
     expect(screen.queryByText(/isn't available/)).toBeNull();
-    // No card is asked for, shown or needed.
     expect(screen.queryByRole("link", { name: /Preference Card/ })).toBeNull();
 
-    fireEvent.click(within(rahul).getByRole("link", { name: "Book with Rahul" }));
-    await heading("Choose a time with Rahul");
+    fireEvent.click(within(sunita).getByRole("link", { name: "Book with Sunita" }));
+    await heading("Choose a time with Sunita");
     fireEvent.click(screen.getByRole("link", { name: /^Back/ }));
-    await heading("Men's grooming");
-    fireEvent.click(
-      within(option("Best available", "Arjun")).getByRole("link", { name: "Book with Arjun" }),
-    );
-    await heading("Choose a time with Arjun");
-    fireEvent.click(await screen.findByRole("radio", { name: /Next available/ }));
+    await heading("Bathroom cleaning");
+    fireEvent.click(within(bestOption()).getByRole("link", { name: "Book best available" }));
+    await heading("Choose a time");
+    expect(screen.getByText("Bathroom cleaning · Best available")).toBeInTheDocument();
+    expect(screen.queryByText(OTHER_NAMES)).toBeNull();
+    const next = await screen.findByRole("radio", { name: /Next available/ });
+    expect(next).toHaveTextContent("8:30 AM");
+    fireEvent.click(next);
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
     await heading("Time selected");
+    expect(screen.getByText("Best available")).toBeInTheDocument();
+    expect(screen.queryByText(OTHER_NAMES)).toBeNull();
+    expect(screen.queryByText(/out of 5/)).toBeNull();
     expect(screen.getByRole("status")).toHaveTextContent("No appointment has been booked");
     expect(storedCards()).toEqual([]);
   });
 
-  it("offers Sunita or Leela as best available for bathroom cleaning", async () => {
-    renderApp("/?view=book-again&booking=booking-bathroom");
-    await heading("Bathroom cleaning");
-    expect(option("Your previous professional", "Sunita")).toBeInTheDocument();
-    expect(option("Best available", "Leela")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Book with Sunita" })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Book with Leela" })).toBeInTheDocument();
+  it("shows Rahul unavailable with the same three choices as Priya", async () => {
+    emptyStorage();
+    renderApp("/?view=book-again&booking=booking-grooming");
+    await heading("Men's grooming");
+    const rahul = option("Your previous professional", "Rahul");
+    expect(await within(rahul).findByText("Rahul isn't available right now.")).toBeVisible();
+    await waitFor(() =>
+      expect(rahul).toHaveTextContent("Next available: Today, 9 December · 10:00 AM"),
+    );
+    const actions = screen
+      .getAllByRole("link")
+      .map((link) => link.textContent)
+      .filter((text) => text !== null && !/Back/.test(text));
+    expect(actions).toEqual([
+      "Check Rahul's next available slot",
+      "Find someone like Rahul",
+      "Book best available",
+    ]);
+    await waitFor(() =>
+      expect(bestOption()).toHaveTextContent("Earliest available: Today, 9 December · 9:00 AM"),
+    );
+    expect(screen.queryByText(OTHER_NAMES)).toBeNull();
+
+    fireEvent.click(screen.getByRole("link", { name: "Check Rahul's next available slot" }));
+    await heading("Choose a time with Rahul");
+    expect(await screen.findByRole("radio", { name: /Next available/ })).toHaveTextContent(
+      "10:00 AM",
+    );
+    fireEvent.click(screen.getByRole("link", { name: /^Back/ }));
+    await heading("Men's grooming");
+    // No card yet: the existing AI card creation, then similar professionals.
+    fireEvent.click(screen.getByRole("link", { name: "Find someone like Rahul" }));
+    await heading("What did you like about Rahul?");
+    tapExampleAndBuild("A low fade, a sharp beard line and no hair products.");
+    await heading(SAVED_TEXT);
+    fireEvent.click(screen.getByRole("link", { name: "Done" }));
+    await heading("Someone like Rahul");
+    const rows = within(
+      screen.getByRole("region", { name: "Matching professionals" }),
+    ).getAllByRole("listitem");
+    expect(rows).toHaveLength(2);
+    for (const row of rows) expect(row).toHaveTextContent(/\d of \d preferences match/);
+  });
+
+  it("with Rahul's card, Find someone like Rahul goes straight to the matches", async () => {
+    storeCards([RAHUL_CARD]);
+    renderApp("/?view=book-again&booking=booking-grooming");
+    fireEvent.click(await screen.findByRole("link", { name: "Find someone like Rahul" }));
+    await heading("Someone like Rahul");
+    expect(screen.getByText("Matched to your Preference Card.")).toBeInTheDocument();
+    expect(storedCards()).toEqual([RAHUL_CARD]);
   });
 
   it("shows Priya isn't available right now, her next slot, her two choices and Best available", async () => {
@@ -533,8 +593,13 @@ describe("Entry B: book again (service-oriented)", () => {
     expect(
       within(priya).getByRole("link", { name: "Find someone like Priya" }),
     ).toBeInTheDocument();
-    const best = option("Best available", "Anita");
-    expect(within(best).getByRole("link", { name: "Book with Anita" })).toBeInTheDocument();
+    const best = bestOption();
+    expect(within(best).getByRole("link", { name: "Book best available" })).toBeInTheDocument();
+    await waitFor(() =>
+      expect(best).toHaveTextContent("Earliest available: Today, 9 December · 9:30 AM"),
+    );
+    // Only Priya is named: Best available shows no professional or rating.
+    expect(screen.queryByText(OTHER_NAMES)).toBeNull();
     // Only the next slot: no list of times, no "selected time", no sample or time-zone copy.
     expect(screen.queryByText(/sample/i)).toBeNull();
     expect(screen.queryByText(/selected time|Asia\/Kolkata|time zone|48 hours/i)).toBeNull();
@@ -685,13 +750,19 @@ describe("Entry B: book again (service-oriented)", () => {
     for (const row of rows) expect(row).toHaveTextContent("0 of 2 preferences match");
   });
 
-  it("keeps each professional's next slot the same on every screen", async () => {
+  it("keeps the next slot the same on every screen", async () => {
     renderApp("/?view=book-again&booking=booking-spa");
     await heading("Swedish massage");
-    const best = option("Best available", "Anita");
     await waitFor(() =>
-      expect(best).toHaveTextContent("Next available: Today, 9 December · 10:00 AM"),
+      expect(bestOption()).toHaveTextContent("Earliest available: Today, 9 December · 9:30 AM"),
     );
+    fireEvent.click(screen.getByRole("link", { name: "Book best available" }));
+    await heading("Choose a time");
+    expect(await screen.findByRole("radio", { name: /Next available/ })).toHaveTextContent(
+      "9:30 AM",
+    );
+    fireEvent.click(screen.getByRole("link", { name: /^Back/ }));
+    await heading("Swedish massage");
     fireEvent.click(screen.getByRole("link", { name: "Find someone like Priya" }));
     await heading("Someone like Priya");
     const anita = at(
@@ -742,35 +813,35 @@ describe("Entry C: your professionals (professional-oriented)", () => {
     );
   });
 
-  it("books Rahul on his own screen: the selector, Continue, no card needed", async () => {
+  it("books Sunita on her own screen: the selector, Continue, no card needed", async () => {
     const router = renderApp("/?view=professionals");
-    fireEvent.click(await screen.findByRole("link", { name: /Rahul · Men's grooming/ }));
-    await heading("Rahul");
-    expect(screen.getByText("Men's grooming")).toBeInTheDocument();
+    fireEvent.click(await screen.findByRole("link", { name: /Sunita · Bathroom cleaning/ }));
+    await heading("Sunita");
+    expect(screen.getByText("Bathroom cleaning")).toBeInTheDocument();
     expect(screen.getByRole("heading", { level: 2, name: "Choose a date and time" })).toBeVisible();
     const time = await screen.findByRole("radio", { name: /Next available/ });
-    expect(time).toHaveTextContent("10:00 AM");
+    expect(time).toHaveTextContent("9:00 AM");
     expect(time).toHaveAttribute("aria-checked", "false");
     expect(screen.queryByText(/Selected/)).toBeNull();
     expect(screen.queryByText(/sample|Asia\/Kolkata|time zone|48 hours/i)).toBeNull();
     expect(screen.getByRole("button", { name: "Continue" })).toBeDisabled();
 
-    fireEvent.click(screen.getByRole("radio", { name: "1:30 PM" }));
+    fireEvent.click(screen.getByRole("radio", { name: "12:30 PM" }));
     expect(screen.getByText(/^Selected:/).parentElement).toHaveTextContent(
-      "Selected: Today, 9 December · 1:30 PM",
+      "Selected: Today, 9 December · 12:30 PM",
     );
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
     await heading("Time selected");
     expect(router.state.location.search).toMatchObject({
       view: "appointment",
-      who: "rahul",
-      at: "2026-12-09T13:30",
-      pro: "rahul",
+      who: "sunita",
+      at: "2026-12-09T12:30",
+      pro: "sunita",
     });
     expect(screen.getByRole("status")).toHaveTextContent("No appointment has been booked");
     expect(storedCards()).toEqual(INITIAL_PREFERENCE_CARDS);
     fireEvent.click(screen.getByRole("link", { name: /^Back/ }));
-    await heading("Rahul");
+    await heading("Sunita");
   });
 
   it("offers an optional Preference Card below the selector, then returns to the professional", async () => {
@@ -929,11 +1000,11 @@ describe("Deleting a professional's card", () => {
     );
     expect(storedCards()).toEqual([priya, SUNITA_CARD]);
 
-    // Rahul can get a new card, and can still be booked without one.
+    // Rahul can get a new card: he isn't available, so Find someone like Rahul creates it.
     fireEvent.click(screen.getByRole("link", { name: /Rahul · Men's grooming/ }));
     await heading("Rahul");
-    expect(screen.getByRole("radiogroup", { name: "Date" })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("link", { name: "Create a Preference Card" }));
+    expect(await screen.findByText("Rahul isn't available right now.")).toBeVisible();
+    fireEvent.click(screen.getByRole("link", { name: "Find someone like Rahul" }));
     await heading("What did you like about Rahul?");
     tapExampleAndBuild("A low fade, a sharp beard line and no hair products.");
     await heading(SAVED_TEXT);

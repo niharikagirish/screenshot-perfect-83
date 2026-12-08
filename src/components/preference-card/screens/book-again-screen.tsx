@@ -3,15 +3,22 @@ import type { ReactNode } from "react";
 
 import { Skeleton } from "@/components/ui/skeleton";
 import type { SampleProfessional } from "@/data/sample";
+import { useNow } from "@/hooks/use-now";
 import { searchForScreen, type BookingId, type Screen } from "@/lib/app-navigation";
 import { cn } from "@/lib/utils";
 
-import { bestAvailable } from "../alternatives";
 import { useApp } from "../app-context";
-import { findBooking, isUnavailable, professionalFor, type Booking } from "../booking-data";
+import {
+  BEST_AVAILABLE,
+  bestAvailableSlots,
+  findBooking,
+  isUnavailable,
+  professionalFor,
+  type Booking,
+} from "../booking-data";
 import { BookingList } from "../booking-list";
 import { findSimilarTarget } from "../card-actions";
-import { NextAvailable, Rating, VisitDate } from "../professional-status";
+import { NextAvailable, Rating, SlotText, VisitDate } from "../professional-status";
 import { ScreenHeading } from "../screen-heading";
 import { StorageStatusBanner } from "../storage-status-banner";
 import { actionClass, surfaceClass } from "../styles";
@@ -31,19 +38,22 @@ export function BookAgainScreen({ bookingId }: { bookingId: BookingId | null }) 
 }
 
 /**
- * Entry B, step 2, for one service: the previous professional and the best available one.
- * - Rahul and Sunita (available): choose either; both open the date and time selector.
- * - Priya (the sample's unavailable case): "Check Priya's next available slot" (the
- *   selector, her next slot highlighted), "Find someone like Priya" (Your options with her
- *   saved card; without one, the AI card creation first), or the best available instead.
+ * Entry B, step 2, for one service. Booking the service comes first: Best available is a
+ * service-led choice with no named professional, profile or rating, just its earliest time.
+ * - Previous professional available (Sunita): an optional choice beside Best available;
+ *   both open the date and time selector.
+ * - Previous professional unavailable (Priya, Rahul): "Check {name}'s next available slot"
+ *   (the selector, their next slot highlighted), "Find someone like {name}" (the matches
+ *   with their saved card; without one, the AI card creation first), then Best available.
  * Best available never needs a Preference Card. Nothing is booked.
  */
 function BookAgainDetail({ booking }: { booking: Booking }) {
   const { cards } = useApp();
+  const now = useNow();
   const state = cards.state;
   const previous = professionalFor(booking);
   if (previous === null) return null;
-  const best = bestAvailable(booking.category, previous.id);
+  const bestSlot = now === null ? undefined : bestAvailableSlots(booking, now)[0];
   const unavailable = isUnavailable(booking);
   const choose = (professionalId: string): Screen => ({
     view: "choose",
@@ -110,20 +120,31 @@ function BookAgainDetail({ booking }: { booking: Booking }) {
         )}
       </ProfessionalOption>
 
-      {best !== null ? (
-        <ProfessionalOption label="Best available" professional={best}>
-          <p className="mt-2 text-lg leading-snug">
-            <NextAvailable professional={best} />
-          </p>
-          <Link
-            to="/"
-            search={searchForScreen(choose(best.id))}
-            className={cn(actionClass.secondary, "mt-4 w-full")}
-          >
-            Book with {best.name}
-          </Link>
-        </ProfessionalOption>
-      ) : null}
+      <section aria-label="Best available" className={cn(surfaceClass, "p-5")}>
+        {/* Service-led: no professional's name, profile or rating here. */}
+        <h2 className="text-xl font-semibold tracking-tight">Best available</h2>
+        <p className="mt-1 text-base text-muted-foreground">{booking.service}</p>
+        <p className="mt-2 text-lg leading-snug">
+          Earliest available:{" "}
+          {now !== null && bestSlot !== undefined ? (
+            <span className="font-semibold">
+              <SlotText slot={bestSlot} now={now} />
+            </span>
+          ) : (
+            <span
+              aria-hidden="true"
+              className="inline-block h-5 w-40 animate-pulse rounded-md bg-muted align-middle"
+            />
+          )}
+        </p>
+        <Link
+          to="/"
+          search={searchForScreen(choose(BEST_AVAILABLE))}
+          className={cn(actionClass.secondary, "mt-4 w-full")}
+        >
+          Book best available
+        </Link>
+      </section>
       <p className="text-center text-base text-muted-foreground">
         Prototype only · Nothing is booked.
       </p>

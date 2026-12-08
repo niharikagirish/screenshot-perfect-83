@@ -167,7 +167,7 @@ export function ProfessionalScreen({ professionalId }: { professionalId: Profess
           <h2 id={`${entry.id}-book`} className="text-xl font-semibold tracking-tight">
             Choose a date and time
           </h2>
-          <SlotSelector professional={professional} bookingId={booking.id} returnTo={entry.id} />
+          <SlotSelector who={entry.id} bookingId={booking.id} returnTo={entry.id} />
         </section>
       )}
 

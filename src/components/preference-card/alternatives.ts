@@ -31,18 +31,3 @@ export function preferenceAlternatives(
       conflicts: item.conflicts.map((preference) => preference.label),
     }));
 }
-
-/**
- * "Best available" for a service: the highest-rated other professional for it (no
- * Preference Card needed). Ties go to the name, so the choice is stable.
- */
-export function bestAvailable(
-  category: SampleProfessional["category"],
-  excludeId: string | null,
-): SampleProfessional | null {
-  return (
-    SAMPLE_PROFESSIONALS.filter(
-      (professional) => professional.category === category && professional.id !== excludeId,
-    ).sort((a, b) => b.rating - a.rating || a.name.localeCompare(b.name))[0] ?? null
-  );
-}

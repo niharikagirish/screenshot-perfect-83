@@ -60,7 +60,7 @@ export interface HomeSearch {
   card?: string;
   /** A past professional: the professional screen, or the Entry C screen to return to. */
   pro?: ProfessionalId;
-  /** Any sample professional, for the time selector and its confirmation. */
+  /** Any sample professional, or "best" (Best available for the booking's service). */
   who?: string;
   /** A sample slot, "YYYY-MM-DDTHH:MM" in Asia/Kolkata time. */
   at?: string;
@@ -189,7 +189,10 @@ export function parseHomeSearch(raw: Record<string, unknown>): HomeSearch {
   ) {
     search.pro = raw["pro"];
   }
-  if ((view === "choose" || view === "appointment") && isSampleProfessionalId(raw["who"])) {
+  if (
+    (view === "choose" || view === "appointment") &&
+    (isSampleProfessionalId(raw["who"]) || raw["who"] === "best")
+  ) {
     search.who = raw["who"];
   }
   if ((view === "choose" || view === "appointment") && isSlotKey(raw["at"])) {

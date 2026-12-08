@@ -1,7 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import {
+  ArrowRight,
   CalendarCheck,
-  ChevronRight,
   History,
   RotateCcw,
   Users,
@@ -26,26 +26,33 @@ import { cn } from "@/lib/utils";
 import { ScreenHeading } from "../screen-heading";
 import { StorageStatusBanner } from "../storage-status-banner";
 import { NO_JOURNEY, useApp } from "../app-context";
-import { actionClass, focusRingClass, surfaceClass } from "../styles";
+import { actionClass, surfaceClass } from "../styles";
 
-const SCENARIOS: { icon: LucideIcon; title: string; body: string; to: Screen }[] = [
+const SCENARIOS: {
+  icon: LucideIcon;
+  entry: string;
+  title: string;
+  proposed?: boolean;
+  to: Screen;
+}[] = [
   {
     icon: CalendarCheck,
-    title: "After a recent booking",
-    body: "Rate your visit and save what you liked.",
+    entry: "Entry A",
+    title: "After service completion",
     // The most recent sample booking.
     to: { view: "booking", bookingId: "booking-spa" },
   },
   {
     icon: RotateCcw,
+    entry: "Entry B",
     title: "Book again",
-    body: "Find someone who'll do it your way.",
     to: { view: "book-again", bookingId: null },
   },
   {
     icon: Users,
+    entry: "Entry C",
     title: "Your professionals",
-    body: "See who has a Preference Card.",
+    proposed: true,
     to: { view: "professionals" },
   },
 ];
@@ -57,8 +64,11 @@ export function HomeScreen() {
     <div className="space-y-8">
       <section aria-labelledby="home-intro">
         <ScreenHeading className="text-[2rem]/[1.15] sm:text-[2.5rem]/[1.15]">
-          <span id="home-intro">Tell us how you like it done.</span>
+          <span id="home-intro">Preference Card MVP</span>
         </ScreenHeading>
+        <p className="mt-3 text-lg text-muted-foreground">
+          Save preferences. Make repeat bookings personal.
+        </p>
       </section>
 
       {cardsState.status === "unavailable" || cardsState.status === "corrupted" ? (
@@ -67,37 +77,41 @@ export function HomeScreen() {
 
       <nav aria-label="Ways to start">
         <ul className="grid gap-4 lg:grid-cols-3">
-          {SCENARIOS.map(({ icon: Icon, title, body, to }) => (
-            <li key={title} className="flex">
-              <Link
-                to="/"
-                search={searchForScreen(to)}
-                onClick={() => {
-                  // Each journey from Home starts fresh.
-                  flow.dispatch({ type: "reset" });
-                  review.clear();
-                  journey.set(NO_JOURNEY);
-                }}
-                className={cn(
-                  surfaceClass,
-                  "flex w-full items-center gap-4 p-5 hover:bg-highlight lg:flex-col lg:items-start",
-                  focusRingClass,
-                )}
-              >
+          {SCENARIOS.map(({ icon: Icon, entry, title, proposed, to }) => (
+            <li key={entry} className={cn(surfaceClass, "flex flex-col gap-4 bg-white p-5")}>
+              <div className="flex items-start gap-4">
                 <span
                   aria-hidden="true"
                   className="inline-flex size-14 shrink-0 items-center justify-center rounded-2xl bg-accent text-accent-foreground"
                 >
                   <Icon className="size-7" />
                 </span>
-                <span className="min-w-0 flex-1">
-                  <span className="block text-xl font-semibold tracking-tight">{title}</span>
-                  <span className="mt-1 block text-muted-foreground">{body}</span>
-                </span>
-                <ChevronRight
-                  aria-hidden="true"
-                  className="size-6 shrink-0 text-muted-foreground lg:hidden"
-                />
+                <div className="min-w-0 flex-1">
+                  <p className="flex flex-wrap items-center gap-2 text-base font-medium text-muted-foreground">
+                    {entry}
+                    {proposed === true ? (
+                      <span className="rounded-full border border-primary px-2 py-0.5 text-sm text-primary-strong">
+                        Proposed feature
+                      </span>
+                    ) : null}
+                  </p>
+                  <h2 className="mt-0.5 text-xl font-semibold tracking-tight">{title}</h2>
+                </div>
+              </div>
+              <Link
+                to="/"
+                search={searchForScreen(to)}
+                aria-label={`Explore journey: ${entry}, ${title}`}
+                onClick={() => {
+                  // Each journey from Home starts fresh.
+                  flow.dispatch({ type: "reset" });
+                  review.clear();
+                  journey.set(NO_JOURNEY);
+                }}
+                className={cn(actionClass.primary, "mt-auto w-full")}
+              >
+                Explore journey
+                <ArrowRight aria-hidden="true" />
               </Link>
             </li>
           ))}
