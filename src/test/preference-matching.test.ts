@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 
 import { SAMPLE_PROFESSIONALS, type PreferenceCard } from "@/data/sample";
-import { matchProfessionals } from "@/lib/preference-matching";
+import { assessProfessionals, matchProfessionals } from "@/lib/preference-matching";
 import { loadPreferenceCards, savePreferenceCards } from "@/lib/preference-storage";
 
 const spaCardWithoutProfessional: PreferenceCard = {
@@ -35,7 +35,6 @@ describe("matching professionals to saved preferences", () => {
       { name: "Priya", matched: ["Medium pressure", "Fragrance-free oil", "Feet first"] },
       { name: "Anita", matched: ["Medium pressure", "Fragrance-free oil", "Feet first"] },
       { name: "Meena", matched: ["Medium pressure", "Feet first"] },
-      { name: "Kavya", matched: ["Fragrance-free oil"] },
     ]);
   });
 
@@ -75,12 +74,7 @@ describe("matching professionals to saved preferences", () => {
     const [reloaded] = loaded.cards;
     expect(reloaded?.preferredProfessional).toBeNull();
     if (!reloaded) return;
-    expect(summary(reloaded).map((match) => match.name)).toEqual([
-      "Priya",
-      "Anita",
-      "Meena",
-      "Kavya",
-    ]);
+    expect(summary(reloaded).map((match) => match.name)).toEqual(["Priya", "Anita", "Meena"]);
   });
 
   it("never suggests a professional whose profile offers what the customer avoids", () => {
@@ -140,5 +134,50 @@ describe("matching professionals to saved preferences", () => {
     expect(savePreferenceCards([card]).ok).toBe(true);
     const loaded = loadPreferenceCards();
     expect(loaded.status === "ready" && loaded.cards[0]?.preferences[0]?.avoid).toBe(true);
+  });
+});
+
+describe("assessing every professional for the service (Someone like Priya)", () => {
+  function assessment(card: PreferenceCard) {
+    return assessProfessionals(card, SAMPLE_PROFESSIONALS)
+      .filter((item) => item.professional.id !== "priya")
+      .map((item) => ({
+        name: item.professional.name,
+        matched: item.matchedPreferences.map((preference) => preference.label),
+        conflicts: item.conflicts.map((preference) => preference.label),
+      }));
+  }
+
+  it("lists Anita and Meena for Priya's card with their genuine matches", () => {
+    expect(assessment(spaCardWithoutProfessional)).toEqual([
+      {
+        name: "Anita",
+        matched: ["Medium pressure", "Fragrance-free oil", "Feet first"],
+        conflicts: [],
+      },
+      { name: "Meena", matched: ["Medium pressure", "Feet first"], conflicts: [] },
+    ]);
+  });
+
+  it("keeps professionals with no word match, counting zero, and names any conflict", () => {
+    const card: PreferenceCard = {
+      ...spaCardWithoutProfessional,
+      preferences: [
+        { id: "l1", label: "Light pressure", quote: "light pressure", source: "ai" },
+        {
+          id: "l2",
+          label: "Avoid aromatherapy oils",
+          quote: "aromatherapy oils",
+          source: "ai",
+          avoid: true,
+        },
+      ],
+    };
+    expect(assessment(card)).toEqual([
+      { name: "Anita", matched: [], conflicts: [] },
+      { name: "Meena", matched: [], conflicts: ["Avoid aromatherapy oils"] },
+    ]);
+    // The stricter matcher still never suggests either of them for this card.
+    expect(matchProfessionals(card, SAMPLE_PROFESSIONALS)).toEqual([]);
   });
 });

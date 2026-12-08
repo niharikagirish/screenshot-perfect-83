@@ -1,6 +1,5 @@
-import { CalendarCheck2, CalendarClock } from "lucide-react";
+import { Star } from "lucide-react";
 
-import { Skeleton } from "@/components/ui/skeleton";
 import type { SampleProfessional } from "@/data/sample";
 import { useNow } from "@/hooks/use-now";
 import {
@@ -8,13 +7,9 @@ import {
   dayMonth,
   earliestSlot,
   relativeDay,
-  slotLabel,
-  slotsFor,
   timeOfDay,
-  usualSlot,
   type Slot,
 } from "@/lib/sample-availability";
-import { cn } from "@/lib/utils";
 
 import type { Booking } from "./booking-data";
 
@@ -42,84 +37,34 @@ export function VisitDate({ booking }: { booking: Booking }) {
   );
 }
 
-/** A professional's earliest sample slot, as plain text ("Next free: …"). */
-export function NextFreeText({ professional }: { professional: SampleProfessional }) {
+/** "Next available: Today, 9 December · 11:30 AM": the one slot a decision screen shows. */
+export function NextAvailable({ professional }: { professional: SampleProfessional }) {
   const now = useNow();
-  if (now === null) return <span className="inline-block h-4 w-40" aria-hidden="true" />;
   return (
     <>
-      Next free: <SlotText slot={earliestSlot(professional.id, now)} now={now} />
+      Next available:{" "}
+      {now !== null ? (
+        <span className="font-semibold">
+          <SlotText slot={earliestSlot(professional.id, now)} now={now} />
+        </span>
+      ) : (
+        // A span, not the block Skeleton: this sits inside a paragraph.
+        <span
+          aria-hidden="true"
+          className="inline-block h-5 w-40 animate-pulse rounded-md bg-muted align-middle"
+        />
+      )}
     </>
   );
 }
 
-/**
- * Book again: is the booking's professional free? For the sample's unavailable scenario
- * (Priya), a calm note, never an error: she isn't free at the customer's usual time; here
- * are her earliest slot and her other slots in the next 48 hours.
- */
-export function ProfessionalStatus({
-  professional,
-  unavailable,
-}: {
-  professional: SampleProfessional;
-  /** Not free at the customer's usual (selected) time. */
-  unavailable: boolean;
-}) {
-  const now = useNow();
-  if (now === null) return <Skeleton className="h-28 w-full rounded-2xl" />;
-  const slots = slotsFor(professional.id, now);
-  const [earliest, ...others] = slots;
-  if (earliest === undefined) return null;
-  const Icon = unavailable ? CalendarClock : CalendarCheck2;
+/** "★ 4.8", read as "4.8 out of 5". */
+export function Rating({ professional }: { professional: SampleProfessional }) {
   return (
-    <div
-      className={cn(
-        "flex items-start gap-3 rounded-2xl p-4 text-lg leading-snug",
-        unavailable ? "bg-secondary text-foreground" : "border-2 border-primary bg-highlight",
-      )}
-    >
-      <Icon
-        aria-hidden="true"
-        className={cn(
-          "mt-0.5 size-6 shrink-0",
-          unavailable ? "text-muted-foreground" : "text-primary",
-        )}
-      />
-      <div className="min-w-0 space-y-2">
-        {unavailable ? (
-          <p>
-            <span className="block font-semibold">
-              {professional.name} isn't available at your selected time.
-            </span>
-            <span className="block text-base text-muted-foreground">
-              Your selected time: {slotLabel(usualSlot(now), now)}
-            </span>
-          </p>
-        ) : (
-          <p className="font-semibold">{professional.name} is available</p>
-        )}
-        <p>
-          <span className="block text-base font-medium text-primary-strong">
-            Earliest available
-          </span>
-          <span className="block font-semibold">
-            <SlotText slot={earliest} now={now} />
-          </span>
-        </p>
-        {others.length > 0 ? (
-          <div>
-            <p className="text-base text-muted-foreground">Other sample times</p>
-            <ul className="mt-1 space-y-0.5 text-base" aria-label="Other sample times">
-              {others.map((slot) => (
-                <li key={slot.key}>
-                  <SlotText slot={slot} now={now} />
-                </li>
-              ))}
-            </ul>
-          </div>
-        ) : null}
-      </div>
-    </div>
+    <span className="inline-flex shrink-0 items-center gap-1 text-lg font-medium">
+      <Star aria-hidden="true" className="size-5 fill-current text-primary" />
+      {professional.rating.toFixed(1)}
+      <span className="sr-only"> out of 5</span>
+    </span>
   );
 }

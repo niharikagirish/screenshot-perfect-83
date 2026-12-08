@@ -27,9 +27,14 @@ export function linkableProfessionalFor(booking: Booking | null): PreferredProfe
   return professional === null ? null : { id: professional.id, name: professional.name };
 }
 
-/** Whether the booking's professional is not free at the customer's usual time (sample). */
-export function unavailableAtUsualTime(booking: Booking): boolean {
-  return (booking as PastBooking).unavailableAtUsualTime === true;
+/** Whether the booking's professional isn't available right now (the sample's Priya). */
+export function isUnavailable(booking: Booking): boolean {
+  return (booking as PastBooking).unavailable === true;
+}
+
+/** The past booking with this professional, if any. */
+export function bookingForProfessional(professionalId: string | null): Booking | null {
+  return PAST_BOOKINGS.find((booking) => booking.professionalId === professionalId) ?? null;
 }
 
 /** The service a professional offers, as a customer reads it. */

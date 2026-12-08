@@ -21,10 +21,10 @@ Back to the [README](../README.md).
 | `src/lib/complaint-signals.ts`                           | Local complaint rules.                                                                                                        |
 | `src/lib/preference-domain.ts`, `extraction-contract.ts` | Grounding rules, kinds and labels.                                                                                            |
 | `src/lib/card-draft.ts`                                  | Drafts and the save plan: new feedback replaces the professional's card (same id), only if it is unchanged since read.        |
-| `src/lib/sample-availability.ts`, `src/hooks/use-now.ts` | Sample times from the browser's local clock: future, within 48 hours; `useNow` avoids SSR mismatches.                         |
+| `src/lib/sample-availability.ts`, `src/hooks/use-now.ts` | Sample times relative to now, shown in Asia/Kolkata time: future, within 48 hours; `useNow` avoids SSR mismatches.            |
 | `src/lib/card-edit.ts`                                   | Inline edit rules (keep, change, add, remove; at least one chip; at most 80 characters).                                      |
 | `src/lib/preference-storage.ts`                          | `localStorage` read and write, validation, corruption backup.                                                                 |
-| `src/lib/preference-matching.ts`                         | Matching with avoid and negation.                                                                                             |
+| `src/lib/preference-matching.ts`                         | Matching with avoid and negation; `assessProfessionals` for Someone like Priya (matches and conflicts, no one hidden).        |
 | `src/data/sample.ts`, `src/data/example-phrases.ts`      | Synthetic data and the optional example phrases (text only).                                                                  |
 
 ## Storage

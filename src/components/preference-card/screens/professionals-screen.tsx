@@ -1,15 +1,17 @@
 import { Link } from "@tanstack/react-router";
 import { ChevronRight } from "lucide-react";
-import { useEffect, useRef } from "react";
 
 import { Skeleton } from "@/components/ui/skeleton";
 import { PAST_BOOKINGS } from "@/data/sample";
-import { searchForScreen, type ProfessionalId, type Screen } from "@/lib/app-navigation";
+import { searchForScreen, type ProfessionalId } from "@/lib/app-navigation";
 import { cardForProfessional } from "@/lib/card-draft";
 import { cn } from "@/lib/utils";
 
 import { useApp } from "../app-context";
-import { professionalFor, type Booking } from "../booking-data";
+import { isUnavailable, professionalById, professionalFor, type Booking } from "../booking-data";
+import { findSimilarTarget } from "../card-actions";
+import { NextAvailable, Rating } from "../professional-status";
+import { SlotSelector } from "./choose-screen";
 import { EditableCard } from "../editable-card";
 import { CategoryIcon } from "../category-icon";
 import { ScreenHeading } from "../screen-heading";
@@ -24,17 +26,6 @@ function bookedProfessionals(): { booking: Booking; id: ProfessionalId; name: st
       ? []
       : [{ booking, id: booking.professionalId, name: professional.name }];
   });
-}
-
-/**
- * Where a professional's entry opens: their card when one is saved for the service;
- * otherwise the same capture screen as Book again, about this professional ("What did
- * you like about Sunita?"), whose words go to the AI like any other.
- */
-function professionalTarget(booking: Booking, id: ProfessionalId, hasCard: boolean): Screen {
-  return hasCard
-    ? { view: "professional", professionalId: id }
-    : { view: "describe", category: booking.category, bookingId: booking.id, professionalId: id };
 }
 
 /** Entry C, step 1: the professionals from past sample bookings, and whether you have a card. */
@@ -63,7 +54,7 @@ export function ProfessionalsScreen() {
               <li key={id}>
                 <Link
                   to="/"
-                  search={searchForScreen(professionalTarget(booking, id, hasCard))}
+                  search={searchForScreen({ view: "professional", professionalId: id })}
                   className={cn(
                     surfaceClass,
                     "flex items-center gap-4 p-5 hover:bg-highlight",
@@ -99,27 +90,21 @@ export function ProfessionalsScreen() {
 }
 
 /**
- * Entry C, step 2: the saved card for this professional's service, to edit or to find
- * similar professionals. With no card (for example from a pasted link), the capture
- * screen opens instead: nothing is invented for them.
+ * Entry C, step 2, for one professional:
+ * - available (Rahul, Sunita): the date and time selector right here, with Continue, then
+ *   an optional Preference Card below (booking never needs one);
+ * - unavailable (Priya): her next available slot in one line, then "Choose Priya's next
+ *   available slot" (the selector) or "Find someone like Priya" (her saved card, or the AI
+ *   card creation first, then Your options).
+ * A saved card shows below with Edit card and delete, as before.
  */
 export function ProfessionalScreen({ professionalId }: { professionalId: ProfessionalId | null }) {
   const { cards, go, setNotice } = useApp();
   const state = cards.state;
   const entry = bookedProfessionals().find((item) => item.id === professionalId) ?? null;
-  const card =
-    entry !== null && state.status === "ready" ? cardForProfessional(state.cards, entry.id) : null;
-  // Set by a confirmed delete: the list is next, not the capture screen.
-  const deleted = useRef(false);
-  const needsCapture = entry !== null && state.status === "ready" && card === null;
+  const professional = professionalById(entry?.id ?? null);
 
-  useEffect(() => {
-    if (needsCapture && !deleted.current) {
-      go(professionalTarget(entry.booking, entry.id, false), { replace: true });
-    }
-  }, [needsCapture, entry, go]);
-
-  if (entry === null) {
+  if (entry === null || professional === null) {
     return (
       <div className="space-y-4">
         <ScreenHeading>We couldn't find that professional</ScreenHeading>
@@ -133,26 +118,101 @@ export function ProfessionalScreen({ professionalId }: { professionalId: Profess
       </div>
     );
   }
-  if (state.status === "loading") return <Skeleton className="h-40 w-full rounded-2xl" />;
-  if (state.status !== "ready") return <StorageStatusBanner state={state} />;
-  if (card === null) return <p className="sr-only">Loading…</p>;
-
   const { booking, name } = entry;
+  const unavailable = isUnavailable(booking);
+  const card = state.status === "ready" ? cardForProfessional(state.cards, entry.id) : null;
+
   return (
-    <EditableCard
-      card={card}
-      bookingId={booking.id}
-      professionalId={entry.id}
-      onDeleted={() => {
-        deleted.current = true;
-        setNotice({ view: "professionals", text: `${name}'s card was deleted.` });
-        go({ view: "professionals" }, { replace: true });
-      }}
-      note={
-        <p className="text-base text-muted-foreground">
-          <span className="font-semibold text-foreground">{name}</span> · {booking.category}
-        </p>
-      }
-    />
+    <div className="space-y-8">
+      <div>
+        <div className="flex items-start justify-between gap-3">
+          <ScreenHeading>{name}</ScreenHeading>
+          <Rating professional={professional} />
+        </div>
+        <p className="mt-1 text-lg text-muted-foreground">{booking.service}</p>
+      </div>
+
+      {unavailable ? (
+        <section aria-label={`Booking with ${name}`} className="space-y-4">
+          <div className="rounded-2xl bg-secondary p-4 text-lg leading-snug">
+            <p className="font-semibold">{name} isn't available right now.</p>
+            <p className="mt-1 text-base">
+              <NextAvailable professional={professional} />
+            </p>
+          </div>
+          <Link
+            to="/"
+            search={searchForScreen({
+              view: "choose",
+              professionalId: entry.id,
+              bookingId: booking.id,
+              returnTo: entry.id,
+            })}
+            className={cn(actionClass.primary, "w-full")}
+          >
+            Choose {name}'s next available slot
+          </Link>
+          {state.status === "ready" ? (
+            <Link
+              to="/"
+              search={searchForScreen(findSimilarTarget(state.cards, booking, entry.id))}
+              className={cn(actionClass.secondary, "w-full")}
+            >
+              Find someone like {name}
+            </Link>
+          ) : null}
+        </section>
+      ) : (
+        <section aria-labelledby={`${entry.id}-book`} className="space-y-4">
+          <h2 id={`${entry.id}-book`} className="text-xl font-semibold tracking-tight">
+            Choose a date and time
+          </h2>
+          <SlotSelector professional={professional} bookingId={booking.id} returnTo={entry.id} />
+        </section>
+      )}
+
+      {state.status === "loading" ? (
+        <Skeleton className="h-40 w-full rounded-2xl" />
+      ) : state.status !== "ready" ? (
+        <StorageStatusBanner state={state} />
+      ) : card !== null ? (
+        <div className="border-t border-border pt-6">
+          <EditableCard
+            card={card}
+            bookingId={booking.id}
+            professionalId={entry.id}
+            embedded
+            onDeleted={() => {
+              setNotice({ view: "professionals", text: `${name}'s card was deleted.` });
+              go({ view: "professionals" }, { replace: true });
+            }}
+          />
+        </div>
+      ) : !unavailable ? (
+        <section
+          aria-labelledby={`${entry.id}-card`}
+          className="space-y-3 border-t border-border pt-6"
+        >
+          <h2 id={`${entry.id}-card`} className="text-xl font-semibold tracking-tight">
+            Preference Card <span className="font-normal text-muted-foreground">(optional)</span>
+          </h2>
+          <p className="text-lg text-muted-foreground">
+            Save how you like it done, in your own words. You don't need one to book.
+          </p>
+          <Link
+            to="/"
+            search={searchForScreen({
+              view: "describe",
+              category: booking.category,
+              bookingId: booking.id,
+              professionalId: entry.id,
+            })}
+            className={cn(actionClass.secondary, "w-full")}
+          >
+            Create a Preference Card
+          </Link>
+        </section>
+      ) : null}
+    </div>
   );
 }

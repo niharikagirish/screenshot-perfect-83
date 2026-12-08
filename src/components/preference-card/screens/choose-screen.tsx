@@ -4,12 +4,17 @@ import { useId, useState } from "react";
 
 import { Skeleton } from "@/components/ui/skeleton";
 import { useNow } from "@/hooks/use-now";
-import { searchForScreen, searchForView, type BookingId } from "@/lib/app-navigation";
+import type { SampleProfessional } from "@/data/sample";
+import {
+  searchForScreen,
+  searchForView,
+  type BookingId,
+  type ProfessionalId,
+} from "@/lib/app-navigation";
 import {
   dayKey,
   dayMonth,
   findSlot,
-  localTimeZone,
   relativeDay,
   slotLabel,
   slotsByDay,
@@ -39,9 +44,10 @@ function choiceClass(selected: boolean): string {
 }
 
 /**
- * A simple date and time selector over a professional's sample slots: dates as small
- * buttons, that date's times underneath, the earliest slot labelled "Earliest available".
- * Any slot can be chosen; nothing is preselected for the customer.
+ * A simple date and time selector over a professional's slots: dates as small buttons
+ * (the next available slot's date open first), that date's times underneath, and the next
+ * available slot highlighted and labelled "Next available". Any slot can be chosen; nothing
+ * is selected for the customer.
  */
 export function SlotPicker({
   slots,
@@ -118,7 +124,7 @@ export function SlotPicker({
                 <span>{timeOfDay(slot.start)}</span>
                 {isEarliest ? (
                   <span className={cn("text-xs", isSelected ? "" : "text-primary-strong")}>
-                    Earliest available
+                    Next available
                   </span>
                 ) : null}
               </button>
@@ -130,65 +136,46 @@ export function SlotPicker({
   );
 }
 
-/** "Choose a time with {name}": the selector, the selection, and one Continue. */
-export function ChooseScreen({
-  professionalId,
+/**
+ * The booking step: the selector, the customer's selection once they made one, and one
+ * Continue to the prototype confirmation. Used by the "Choose a time" screen and inline on
+ * a professional's screen in "Your professionals".
+ */
+export function SlotSelector({
+  professional,
   bookingId,
-  slotKey,
+  returnTo = null,
+  initialKey = null,
 }: {
-  professionalId: string | null;
+  professional: SampleProfessional;
   bookingId: BookingId | null;
-  slotKey: string | null;
+  /** Opened from "Your professionals": the confirmation's Back returns there. */
+  returnTo?: ProfessionalId | null;
+  initialKey?: string | null;
 }) {
   const { go } = useApp();
   const now = useNow();
-  const professional = professionalById(professionalId);
-  const [selectedKey, setSelectedKey] = useState<string | null>(slotKey);
-
-  if (professional === null) return <MissingProfessional />;
-  if (now === null) {
-    return (
-      <div className="space-y-5">
-        <ScreenHeading>Choose a time with {professional.name}</ScreenHeading>
-        <Skeleton className="h-48 w-full rounded-2xl" />
-      </div>
-    );
-  }
+  const [selectedKey, setSelectedKey] = useState<string | null>(initialKey);
+  if (now === null) return <Skeleton className="h-48 w-full rounded-2xl" />;
   const slots = slotsFor(professional.id, now);
-  const earliest = slots[0];
   const selected = slots.find((slot) => slot.key === selectedKey) ?? null;
-  const zone = localTimeZone();
 
   return (
-    <div className="space-y-6">
-      <div>
-        <ScreenHeading>Choose a time with {professional.name}</ScreenHeading>
-        <p className="mt-2 text-lg text-muted-foreground">
-          {serviceFor(professional)} · sample times in the next 48 hours
-          {zone !== null ? `, in your time zone (${zone})` : ""}.
-        </p>
-      </div>
-      {earliest !== undefined ? (
-        <p className="rounded-xl bg-highlight p-4 text-lg">
-          <span className="font-semibold text-primary-strong">Earliest available: </span>
-          {slotLabel(earliest, now)}
-        </p>
-      ) : null}
+    <div className="space-y-5">
       <SlotPicker
         slots={slots}
         now={now}
         selectedKey={selected?.key ?? null}
         onSelect={(slot) => setSelectedKey(slot.key)}
       />
-      <p role="status" className="text-lg">
+      {/* Announced once the customer picks a time; nothing is shown as selected before. */}
+      <p role="status" className="min-h-7 text-lg">
         {selected !== null ? (
           <>
             <span className="font-semibold">Selected: </span>
             {slotLabel(selected, now)}
           </>
-        ) : (
-          <span className="text-muted-foreground">Choose a time to continue.</span>
-        )}
+        ) : null}
       </p>
       <div className="space-y-3">
         <button
@@ -201,16 +188,45 @@ export function ChooseScreen({
               professionalId: professional.id,
               slotKey: selected.key,
               bookingId,
+              returnTo,
             });
           }}
           className={cn(actionClass.primary, "w-full")}
         >
           Continue
         </button>
-        <p className="text-center text-base text-muted-foreground">
-          Sample times · Nothing is booked.
-        </p>
+        <p className="text-center text-base text-muted-foreground">Nothing is booked yet.</p>
       </div>
+    </div>
+  );
+}
+
+/** "Choose a time with {name}": the date and time selector on its own screen. */
+export function ChooseScreen({
+  professionalId,
+  bookingId,
+  slotKey,
+  returnTo,
+}: {
+  professionalId: string | null;
+  bookingId: BookingId | null;
+  slotKey: string | null;
+  returnTo: ProfessionalId | null;
+}) {
+  const professional = professionalById(professionalId);
+  if (professional === null) return <MissingProfessional />;
+  return (
+    <div className="space-y-6">
+      <div>
+        <ScreenHeading>Choose a time with {professional.name}</ScreenHeading>
+        <p className="mt-2 text-lg text-muted-foreground">{serviceFor(professional)}</p>
+      </div>
+      <SlotSelector
+        professional={professional}
+        bookingId={bookingId}
+        returnTo={returnTo}
+        initialKey={slotKey}
+      />
     </div>
   );
 }
@@ -220,10 +236,12 @@ export function AppointmentScreen({
   professionalId,
   slotKey,
   bookingId,
+  returnTo,
 }: {
   professionalId: string | null;
   slotKey: string | null;
   bookingId: BookingId | null;
+  returnTo: ProfessionalId | null;
 }) {
   const now = useNow();
   const professional = professionalById(professionalId);
@@ -243,7 +261,7 @@ export function AppointmentScreen({
       <div className="space-y-5">
         <ScreenHeading>That time is no longer available</ScreenHeading>
         <p className="text-lg text-muted-foreground">
-          Please choose another sample time with {professional.name}.
+          Please choose another time with {professional.name}.
         </p>
         <Link
           to="/"
@@ -251,6 +269,7 @@ export function AppointmentScreen({
             view: "choose",
             professionalId: professional.id,
             bookingId,
+            returnTo,
           })}
           className={cn(actionClass.primary, "w-full")}
         >
@@ -290,7 +309,7 @@ export function AppointmentScreen({
         </dl>
       </div>
       <p role="status" className="rounded-xl bg-secondary p-4 text-base">
-        Prototype only. No appointment has been booked, and this is a sample time.
+        Prototype only. No appointment has been booked.
       </p>
       <Link to="/" search={searchForView("home")} className={cn(actionClass.primary, "w-full")}>
         Done

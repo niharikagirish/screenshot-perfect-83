@@ -94,6 +94,7 @@ function ScreenContent({ screen }: { screen: Screen }) {
           professionalId={screen.professionalId}
           bookingId={screen.bookingId ?? null}
           slotKey={screen.slotKey ?? null}
+          returnTo={screen.returnTo ?? null}
         />
       );
     case "appointment":
@@ -102,10 +103,17 @@ function ScreenContent({ screen }: { screen: Screen }) {
           professionalId={screen.professionalId}
           slotKey={screen.slotKey}
           bookingId={screen.bookingId ?? null}
+          returnTo={screen.returnTo ?? null}
         />
       );
     case "matches":
-      return <MatchesScreen cardId={screen.cardId} bookingId={screen.bookingId ?? null} />;
+      return (
+        <MatchesScreen
+          cardId={screen.cardId}
+          bookingId={screen.bookingId ?? null}
+          professionalId={screen.professionalId ?? null}
+        />
+      );
     default:
       return <HomeScreen />;
   }

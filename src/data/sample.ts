@@ -104,14 +104,6 @@ export const SAMPLE_PROFESSIONALS: SampleProfessional[] = [
     isPreferred: false,
   },
   {
-    id: "kavya",
-    name: "Kavya",
-    category: "Spa",
-    rating: 4.6,
-    tags: ["light pressure", "fragrance-free oil"],
-    isPreferred: false,
-  },
-  {
     id: "anjali",
     name: "Anjali",
     category: "Women's salon",
@@ -188,8 +180,8 @@ export interface PastBooking {
    * customer's own clock, so the sample never shows a stale or future visit.
    */
   daysAgo: number;
-  /** This booking's professional is not free at the customer's usual time (sample). */
-  unavailableAtUsualTime?: boolean;
+  /** This booking's professional isn't available right now (the sample's unavailable case). */
+  unavailable?: boolean;
 }
 
 export const PAST_BOOKINGS = [
@@ -199,8 +191,8 @@ export const PAST_BOOKINGS = [
     service: "Swedish massage",
     professionalId: "priya",
     daysAgo: 1,
-    // The sample's unavailable scenario: Priya is never free at the customer's usual time.
-    unavailableAtUsualTime: true,
+    // The sample's unavailable scenario: Priya isn't available right now.
+    unavailable: true,
   },
   {
     id: "booking-grooming",

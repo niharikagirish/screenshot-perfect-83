@@ -1,157 +1,112 @@
 import { Link } from "@tanstack/react-router";
-import { Star, UserRound } from "lucide-react";
 
-import { Skeleton } from "@/components/ui/skeleton";
-import type { PreferenceCard, SampleProfessional } from "@/data/sample";
-import { useNow } from "@/hooks/use-now";
-import { searchForScreen, searchForView, type BookingId } from "@/lib/app-navigation";
-import { earliestSlot } from "@/lib/sample-availability";
+import type { PreferenceCard } from "@/data/sample";
+import {
+  searchForScreen,
+  searchForView,
+  type BookingId,
+  type ProfessionalId,
+} from "@/lib/app-navigation";
 import { cn } from "@/lib/utils";
 
+import { preferenceAlternatives } from "../alternatives";
+import { useApp } from "../app-context";
 import { findBooking, professionalById, professionalFor, type Booking } from "../booking-data";
-import { preferenceAlternatives, serviceAlternatives } from "../alternatives";
+import { findSimilarTarget } from "../card-actions";
 import { MatchPanel } from "../match-panel";
-import { SlotText } from "../professional-status";
 import { ScreenHeading } from "../screen-heading";
 import { actionClass } from "../styles";
 import { WithSavedCard } from "./card-screen";
 
 /**
- * Your options. The customer's own professional first, as their preferred and still valid
- * choice with their next sample slot; then up to two alternatives with their own slots.
- * With a saved card the alternatives are matched to it; without one (Book again, no card
- * yet) they are for the same service only, said so plainly, with no match counts.
+ * Your options for "Find someone like Priya": professionals for the same service matched
+ * to the customer's Preference Card (Anita and Meena for Priya's Spa card), each with a
+ * genuine "N of M preferences match" count and their next available slot. A match only
+ * counts preferences their profile supports, and never one it contradicts.
  */
 export function MatchesScreen({
   cardId,
   bookingId,
+  professionalId,
 }: {
   cardId: string | null;
   bookingId: BookingId | null;
+  professionalId: ProfessionalId | null;
 }) {
   const booking = findBooking(bookingId);
-  if (cardId === null) {
-    if (booking === null) {
-      return (
-        <div className="space-y-4">
-          <ScreenHeading>We couldn't find that booking</ScreenHeading>
-          <Link
-            to="/"
-            search={searchForView("book-again")}
-            className={cn(actionClass.primary, "w-full")}
-          >
-            Book again
-          </Link>
-        </div>
-      );
-    }
-    return <Options card={null} booking={booking} />;
-  }
+  if (cardId === null) return <NoCard booking={booking} professionalId={professionalId} />;
   return (
     <WithSavedCard cardId={cardId}>
-      {(card) => <Options card={card} booking={booking} />}
+      {(card) => <Options card={card} booking={booking} professionalId={professionalId} />}
     </WithSavedCard>
   );
 }
 
-function Options({ card, booking }: { card: PreferenceCard | null; booking: Booking | null }) {
-  const fromBooking = booking === null ? null : professionalFor(booking);
+function Options({
+  card,
+  booking,
+  professionalId,
+}: {
+  card: PreferenceCard;
+  booking: Booking | null;
+  professionalId: ProfessionalId | null;
+}) {
   const own =
-    fromBooking ??
-    (card === null ? null : professionalById(card.preferredProfessional?.id ?? null));
-  const bookingId = booking?.id ?? null;
-  const alternatives =
-    card !== null
-      ? preferenceAlternatives(card, own?.id ?? null)
-      : booking !== null
-        ? serviceAlternatives(booking.category, own?.id ?? null)
-        : [];
+    (booking === null ? null : professionalFor(booking)) ??
+    professionalById(card.preferredProfessional?.id ?? null);
+  const alternatives = preferenceAlternatives(card, own?.id ?? null);
 
   return (
     <div className="space-y-6">
-      <ScreenHeading>Your options</ScreenHeading>
-      {own !== null ? <PreferredOption professional={own} bookingId={bookingId} /> : null}
       <div>
-        <h2 className="text-xl font-semibold tracking-tight">
-          {card !== null
-            ? own !== null
-              ? `Or someone like ${own.name}`
-              : "People who match your card"
-            : `Other ${booking?.category.toLocaleLowerCase() ?? ""} professionals`}
-        </h2>
-        <p className="mt-1 text-base text-muted-foreground">
-          {card !== null
-            ? "Matched to your Preference Card."
-            : `Based on the service only. There's no Preference Card${
-                own !== null ? ` for ${own.name}` : ""
-              } yet, so these aren't matched to your preferences.`}
-        </p>
+        <ScreenHeading>
+          {own !== null ? `Someone like ${own.name}` : "People who match your card"}
+        </ScreenHeading>
+        <p className="mt-2 text-lg text-muted-foreground">Matched to your Preference Card.</p>
       </div>
       <MatchPanel
         alternatives={alternatives}
-        total={card === null ? null : card.preferences.length}
-        bookingId={bookingId}
+        total={card.preferences.length}
+        bookingId={booking?.id ?? null}
+        returnTo={professionalId}
       />
-      {card === null && booking !== null ? (
-        <Link
-          to="/"
-          search={searchForScreen({
-            view: "describe",
-            category: booking.category,
-            bookingId: booking.id,
-          })}
-          className={cn(actionClass.secondary, "w-full")}
-        >
-          Create a Preference Card for better matches
-        </Link>
-      ) : null}
     </div>
   );
 }
 
-/** The customer's own professional, shown as their preferred option: never as an error. */
-function PreferredOption({
-  professional,
-  bookingId,
+/** Opened without a card (for example from an old link): matching needs one, so make it. */
+function NoCard({
+  booking,
+  professionalId,
 }: {
-  professional: SampleProfessional;
-  bookingId: BookingId | null;
+  booking: Booking | null;
+  professionalId: ProfessionalId | null;
 }) {
-  const now = useNow();
+  const { cards } = useApp();
+  const state = cards.state;
   return (
-    <section
-      aria-label={`Preferred professional: ${professional.name}`}
-      className="rounded-2xl border-2 border-primary bg-highlight p-5"
-    >
-      <p className="flex items-center gap-2 text-base font-medium text-primary-strong">
-        <UserRound aria-hidden="true" className="size-5 shrink-0" />
-        Your preferred professional
+    <div className="space-y-4">
+      <ScreenHeading>Create a Preference Card first</ScreenHeading>
+      <p className="text-lg text-muted-foreground">
+        Matching uses your Preference Card. It takes a few words.
       </p>
-      <div className="mt-2 flex items-start justify-between gap-3">
-        <p className="text-xl font-semibold tracking-tight">{professional.name}</p>
-        <p className="inline-flex shrink-0 items-center gap-1 text-lg font-medium">
-          <Star aria-hidden="true" className="size-5 fill-current text-primary" />
-          {professional.rating.toFixed(1)}
-          <span className="sr-only"> out of 5</span>
-        </p>
-      </div>
-      <p className="mt-2 text-lg leading-snug">
-        Next available:{" "}
-        {now !== null ? (
-          <span className="font-semibold">
-            <SlotText slot={earliestSlot(professional.id, now)} now={now} />
-          </span>
-        ) : (
-          <Skeleton className="inline-block h-5 w-40 align-middle" />
-        )}
-      </p>
-      <Link
-        to="/"
-        search={searchForScreen({ view: "choose", professionalId: professional.id, bookingId })}
-        className={cn(actionClass.secondary, "mt-4 w-full")}
-      >
-        Choose a time with {professional.name}
-      </Link>
-    </section>
+      {booking !== null && state.status === "ready" ? (
+        <Link
+          to="/"
+          search={searchForScreen(findSimilarTarget(state.cards, booking, professionalId))}
+          className={cn(actionClass.primary, "w-full")}
+        >
+          Continue
+        </Link>
+      ) : (
+        <Link
+          to="/"
+          search={searchForView("book-again")}
+          className={cn(actionClass.primary, "w-full")}
+        >
+          Book again
+        </Link>
+      )}
+    </div>
   );
 }

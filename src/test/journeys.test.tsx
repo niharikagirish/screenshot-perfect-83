@@ -13,11 +13,15 @@ import { failingModel, scriptedAnswer } from "./scripted-model";
 vi.mock("@/lib/extract-preferences.functions", () => ({ extractPreferences: vi.fn() }));
 
 const HOME = "Tell us how you like it done.";
+/** A moment given as Asia/Kolkata wall-clock time (UTC+5:30) on a December 2026 day. */
+function kolkata(day: number, hours: number, minutes = 0): Date {
+  return new Date(Date.UTC(2026, 11, day, hours, minutes) - 330 * 60_000);
+}
 /**
- * The journeys run at a fixed local time, Wednesday 9 December 2026, 8:00 AM, so the
- * sample slots (generated from the customer's clock) are predictable.
+ * The journeys run at a fixed moment, Wednesday 9 December 2026, 8:00 AM in Kolkata, so the
+ * sample slots (generated from now, shown in Kolkata time) are predictable.
  */
-const NOW = new Date(2026, 11, 9, 8, 0);
+const NOW = kolkata(9, 8);
 const RAHUL_CARD: PreferenceCard = {
   id: "card-rahul",
   category: "Men's grooming",
@@ -451,67 +455,100 @@ describe("New feedback replaces the card's preferences", () => {
   });
 });
 
-describe("Entry B: book again", () => {
+describe("Entry B: book again (service-oriented)", () => {
   beforeEach(() => window.localStorage.clear());
   afterEach(() => window.localStorage.clear());
 
-  const PRIYA_EARLIEST = "Today, 9 December · 11:30 AM";
+  const PRIYA_NEXT = "Today, 9 December · 11:30 AM";
 
-  it("lists Priya, Rahul and Sunita (no Kitchen deep clean) with their next sample slot", async () => {
+  function option(label: string, name: string) {
+    return screen.getByRole("region", { name: `${label}: ${name}` });
+  }
+
+  it("lists only completed services with their last booking date: no names, no availability", async () => {
     renderApp("/?view=book-again");
     await heading("Book again");
-    const priya = await screen.findByRole("link", { name: /Swedish massage · Priya/ });
-    const rahul = screen.getByRole("link", { name: /Men's grooming · Rahul/ });
-    const sunita = screen.getByRole("link", { name: /Bathroom cleaning · Sunita/ });
-    expect(screen.getAllByRole("link", { name: /·/ })).toHaveLength(3);
+    const links = await screen.findAllByRole("link", { name: /Last booked/ });
+    expect(links.map((link) => link.textContent)).toEqual([
+      "Swedish massageLast booked Yesterday, 8 December",
+      "Men's groomingLast booked Wednesday, 18 November",
+      "Bathroom cleaningLast booked Monday, 9 November",
+    ]);
+    expect(screen.queryByText(/Priya|Rahul|Sunita/)).toBeNull();
+    expect(screen.queryByText(/Next free|Next available|available/i)).toBeNull();
     expect(screen.queryByText(/Kitchen/)).toBeNull();
-    await waitFor(() => expect(priya).toHaveTextContent(`Next free: ${PRIYA_EARLIEST}`));
-    expect(priya).toHaveTextContent("Last visit Yesterday, 8 December");
-    expect(rahul).toHaveTextContent("Next free: Today, 9 December · 10:00 AM");
-    expect(sunita).toHaveTextContent("Next free: Today, 9 December · 9:00 AM");
   });
 
-  it("shows Priya unavailable at the selected time, her earliest and other slots, and two choices", async () => {
+  it("offers Rahul (available) or Best available; both open the date and time selector", async () => {
+    emptyStorage();
+    renderApp("/?view=book-again");
+    fireEvent.click(await screen.findByRole("link", { name: /Men's grooming/ }));
+    await heading("Men's grooming");
+    const rahul = option("Your previous professional", "Rahul");
+    await waitFor(() =>
+      expect(rahul).toHaveTextContent("Next available: Today, 9 December · 10:00 AM"),
+    );
+    const best = option("Best available", "Arjun");
+    expect(best).toHaveTextContent("Next available: Today, 9 December · 9:00 AM");
+    expect(screen.queryByText(/isn't available/)).toBeNull();
+    // No card is asked for, shown or needed.
+    expect(screen.queryByRole("link", { name: /Preference Card/ })).toBeNull();
+
+    fireEvent.click(within(rahul).getByRole("link", { name: "Book with Rahul" }));
+    await heading("Choose a time with Rahul");
+    fireEvent.click(screen.getByRole("link", { name: /^Back/ }));
+    await heading("Men's grooming");
+    fireEvent.click(
+      within(option("Best available", "Arjun")).getByRole("link", { name: "Book with Arjun" }),
+    );
+    await heading("Choose a time with Arjun");
+    fireEvent.click(await screen.findByRole("radio", { name: /Next available/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+    await heading("Time selected");
+    expect(screen.getByRole("status")).toHaveTextContent("No appointment has been booked");
+    expect(storedCards()).toEqual([]);
+  });
+
+  it("offers Sunita or Leela as best available for bathroom cleaning", async () => {
+    renderApp("/?view=book-again&booking=booking-bathroom");
+    await heading("Bathroom cleaning");
+    expect(option("Your previous professional", "Sunita")).toBeInTheDocument();
+    expect(option("Best available", "Leela")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Book with Sunita" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Book with Leela" })).toBeInTheDocument();
+  });
+
+  it("shows Priya isn't available right now, her next slot, her two choices and Best available", async () => {
     renderApp("/?view=book-again&booking=booking-spa");
     await heading("Swedish massage");
-    expect(
-      await screen.findByText("Priya isn't available at your selected time."),
-    ).toBeInTheDocument();
-    expect(screen.getByText(/Your selected time:/)).toHaveTextContent(
-      "Your selected time: Today, 9 December · 10:00 AM",
+    expect(screen.getByText("Last booked", { exact: false })).toHaveTextContent(
+      "Last booked Yesterday, 8 December",
     );
-    expect(screen.getByText("Earliest available").parentElement).toHaveTextContent(PRIYA_EARLIEST);
+    const priya = option("Your previous professional", "Priya");
+    expect(await within(priya).findByText("Priya isn't available right now.")).toBeVisible();
+    await waitFor(() => expect(priya).toHaveTextContent(`Next available: ${PRIYA_NEXT}`));
     expect(
-      within(screen.getByRole("list", { name: "Other sample times" }))
-        .getAllByRole("listitem")
-        .map((item) => item.textContent),
-    ).toEqual([
-      "Today, 9 December · 3:00 PM",
-      "Today, 9 December · 6:30 PM",
-      "Tomorrow, 10 December · 11:30 AM",
-      "Tomorrow, 10 December · 3:00 PM",
-      "Tomorrow, 10 December · 6:30 PM",
-    ]);
-    expect(screen.queryByText(/Saturday|this Saturday/)).toBeNull();
-    expect(
-      screen.getByRole("link", { name: "Choose Priya's next available slot" }),
+      within(priya).getByRole("link", { name: "Check Priya's next available slot" }),
     ).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Find someone like Priya" })).toBeInTheDocument();
-    expect(screen.queryByRole("checkbox")).toBeNull();
-    expect(screen.queryByRole("switch")).toBeNull();
+    expect(
+      within(priya).getByRole("link", { name: "Find someone like Priya" }),
+    ).toBeInTheDocument();
+    const best = option("Best available", "Anita");
+    expect(within(best).getByRole("link", { name: "Book with Anita" })).toBeInTheDocument();
+    // Only the next slot: no list of times, no "selected time", no sample or time-zone copy.
+    expect(screen.queryByText(/sample/i)).toBeNull();
+    expect(screen.queryByText(/selected time|Asia\/Kolkata|time zone|48 hours/i)).toBeNull();
+    expect(screen.queryByRole("radiogroup")).toBeNull();
     expect(screen.queryByRole("alert")).toBeNull();
   });
 
-  it("lets the customer pick Priya's later slot and confirms that date and time, booking nothing", async () => {
+  it("checks Priya's next slot: the selector highlights it, and another slot can be chosen", async () => {
     const router = renderApp("/?view=book-again&booking=booking-spa");
-    fireEvent.click(
-      await screen.findByRole("link", { name: "Choose Priya's next available slot" }),
-    );
+    fireEvent.click(await screen.findByRole("link", { name: "Check Priya's next available slot" }));
     await heading("Choose a time with Priya");
-    expect((await screen.findByText(/Earliest available:/)).closest("p")).toHaveTextContent(
-      `Earliest available: ${PRIYA_EARLIEST}`,
+    const dates = within(await screen.findByRole("radiogroup", { name: "Date" })).getAllByRole(
+      "radio",
     );
-    const dates = within(screen.getByRole("radiogroup", { name: "Date" })).getAllByRole("radio");
     expect(dates.map((date) => date.textContent)).toEqual([
       "Today9 December",
       "Tomorrow10 December",
@@ -520,17 +557,19 @@ describe("Entry B: book again", () => {
     const times = () =>
       within(screen.getByRole("radiogroup", { name: "Time" })).getAllByRole("radio");
     expect(times().map((time) => time.textContent)).toEqual([
-      "11:30 AMEarliest available",
+      "11:30 AMNext available",
       "3:00 PM",
       "6:30 PM",
     ]);
-    // Nothing is chosen for the customer.
+    // Highlighted, never selected for the customer: no "Selected" until they choose.
+    expect(at(times(), 0)).toHaveAttribute("aria-checked", "false");
+    expect(screen.queryByText(/Selected/)).toBeNull();
+    expect(screen.queryByText(/sample|Asia\/Kolkata|time zone|48 hours/i)).toBeNull();
     expect(screen.getByRole("button", { name: "Continue" })).toBeDisabled();
 
     fireEvent.click(at(dates, 1));
     expect(times().map((time) => time.textContent)).toEqual(["11:30 AM", "3:00 PM", "6:30 PM"]);
     fireEvent.click(screen.getByRole("radio", { name: "3:00 PM" }));
-    expect(screen.getByRole("radio", { name: "3:00 PM" })).toHaveAttribute("aria-checked", "true");
     expect(screen.getByText(/^Selected:/).parentElement).toHaveTextContent(
       "Selected: Tomorrow, 10 December · 3:00 PM",
     );
@@ -543,10 +582,11 @@ describe("Entry B: book again", () => {
       at: "2026-12-10T15:00",
       booking: "booking-spa",
     });
-    expect(screen.getByText("Priya", { exact: false })).toBeInTheDocument();
     expect(screen.getByText("Tomorrow, 10 December")).toBeInTheDocument();
     expect(screen.getByText("3:00 PM")).toBeInTheDocument();
-    expect(screen.getByRole("status")).toHaveTextContent("No appointment has been booked");
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "Prototype only. No appointment has been booked.",
+    );
     // A selected time never touches the saved cards.
     expect(storedCards()).toEqual(INITIAL_PREFERENCE_CARDS);
 
@@ -557,7 +597,7 @@ describe("Entry B: book again", () => {
   });
 
   it("never shows past times: late in the evening, today's slots are gone", async () => {
-    vi.setSystemTime(new Date(2026, 11, 9, 19, 0));
+    vi.setSystemTime(kolkata(9, 19));
     renderApp("/?view=choose&who=priya&booking=booking-spa");
     await heading("Choose a time with Priya");
     const dates = within(await screen.findByRole("radiogroup", { name: "Date" })).getAllByRole(
@@ -567,9 +607,7 @@ describe("Entry B: book again", () => {
       "Tomorrow10 December",
       "Friday11 December",
     ]);
-    expect(screen.getByText(/Earliest available:/).closest("p")).toHaveTextContent(
-      "Tomorrow, 10 December · 11:30 AM",
-    );
+    expect(screen.getByRole("radio", { name: /Next available/ })).toHaveTextContent("11:30 AM");
   });
 
   it("does not confirm a time that has passed or isn't one of the professional's slots", async () => {
@@ -578,101 +616,99 @@ describe("Entry B: book again", () => {
     expect(screen.getByRole("link", { name: "Choose another time" })).toBeInTheDocument();
   });
 
-  it("with Priya's card, goes straight to preference-based options with up to two alternatives", async () => {
+  it("with Priya's card, Find someone like Priya shows Anita and Meena with genuine matches", async () => {
     renderApp("/?view=book-again&booking=booking-spa");
     fireEvent.click(await screen.findByRole("link", { name: "Find someone like Priya" }));
-    await heading("Your options");
-    const preferred = screen.getByRole("region", { name: "Preferred professional: Priya" });
-    expect(preferred).toHaveTextContent("Your preferred professional");
-    await waitFor(() => expect(preferred).toHaveTextContent(`Next available: ${PRIYA_EARLIEST}`));
-    expect(preferred.className).not.toMatch(/alert|destructive/);
+    await heading("Someone like Priya");
     expect(screen.getByText("Matched to your Preference Card.")).toBeInTheDocument();
     const rows = within(
       screen.getByRole("region", { name: "Matching professionals" }),
     ).getAllByRole("listitem");
     expect(rows).toHaveLength(2);
-    for (const row of rows) {
-      expect(row).toHaveTextContent(/\d of 4 preferences match/);
-      expect(row).toHaveTextContent(/Earliest (Today|Tomorrow)/);
-      expect(row).toHaveTextContent(/out of 5/);
-    }
-    // An alternative's earlier slot can be chosen instead of Priya's later one.
-    fireEvent.click(within(at(rows, 0)).getByRole("link", { name: /^Choose a time with / }));
-    await heading(/^Choose a time with /);
-    fireEvent.click(await screen.findByRole("radio", { name: /Earliest available/ }));
+    expect(at(rows, 0)).toHaveTextContent("Anita");
+    expect(at(rows, 0)).toHaveTextContent("3 of 4 preferences match");
+    expect(at(rows, 1)).toHaveTextContent("Meena");
+    expect(at(rows, 1)).toHaveTextContent("2 of 4 preferences match");
+    await waitFor(() =>
+      expect(at(rows, 0)).toHaveTextContent("Next available: Today, 9 December · 10:00 AM"),
+    );
+    fireEvent.click(within(at(rows, 1)).getByRole("link", { name: "Choose a time with Meena" }));
+    await heading("Choose a time with Meena");
+    fireEvent.click(await screen.findByRole("radio", { name: /Next available/ }));
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
     await heading("Time selected");
     expect(screen.getByRole("status")).toHaveTextContent("No appointment has been booked");
+    expect(storedCards()).toEqual(INITIAL_PREFERENCE_CARDS);
   });
 
-  it("without a card, shows service-based options at once, with no invented matches", async () => {
+  it("without a card, creates one with the AI flow, saves it, then shows Anita and Meena", async () => {
     emptyStorage();
     renderApp("/?view=book-again&booking=booking-spa");
     fireEvent.click(await screen.findByRole("link", { name: "Find someone like Priya" }));
-    await heading("Your options");
-    expect(screen.getByRole("region", { name: "Preferred professional: Priya" })).toBeVisible();
-    expect(screen.getByText(/Based on the service only/)).toHaveTextContent(
-      "There's no Preference Card for Priya yet",
-    );
+    await heading(CAPTURE_HEADING);
     expect(screen.queryByText(/preferences match/)).toBeNull();
-    expect(screen.queryByText("Matched to your Preference Card.")).toBeNull();
+    tapExampleAndBuild();
+    await heading(SAVED_TEXT);
+    const [saved] = storedCards();
+    expect(saved?.preferredProfessional).toEqual({ id: "priya", name: "Priya" });
+    fireEvent.click(screen.getByRole("link", { name: "Done" }));
+    await heading("Someone like Priya");
     const rows = within(
       screen.getByRole("region", { name: "Matching professionals" }),
     ).getAllByRole("listitem");
-    expect(rows.length).toBeGreaterThan(0);
-    expect(rows.length).toBeLessThanOrEqual(2);
-    expect(
-      screen.getByRole("link", { name: "Create a Preference Card for better matches" }),
-    ).toBeInTheDocument();
-    expect(storedCards()).toHaveLength(0);
-  });
-
-  it("recognises Rahul's saved card: shows it and Continue with Rahul, no new card asked for", async () => {
-    storeCards([at(INITIAL_PREFERENCE_CARDS, 0), RAHUL_CARD]);
-    renderApp("/?view=book-again&booking=booking-grooming");
-    await heading("Men's grooming");
-    expect(await screen.findByText("Rahul is available")).toBeInTheDocument();
-    expect(chipsOf("Your men's grooming preferences")).toEqual([
-      "Sharp beard line",
-      "Avoid hair gel",
+    expect(rows.map((row) => within(row).getByText(/^(Anita|Meena)$/).textContent)).toEqual([
+      "Anita",
+      "Meena",
     ]);
-    expect(screen.queryByRole("link", { name: "Create a Preference Card" })).toBeNull();
-    fireEvent.click(screen.getByRole("link", { name: "Continue with Rahul" }));
-    await heading("Choose a time with Rahul");
+    for (const row of rows) {
+      expect(row).toHaveTextContent(
+        new RegExp(`\\d of ${saved?.preferences.length ?? 0} preferences match`),
+      );
+    }
   });
 
-  it("shows Rahul's no-card state when he has no card", async () => {
-    renderApp("/?view=book-again&booking=booking-grooming");
-    await heading("Men's grooming");
-    expect(await screen.findByText("No Preference Card for Rahul yet.")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Continue with Rahul" })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("link", { name: "Create a Preference Card" }));
-    await heading("What did you like about Rahul?");
+  it("shows Anita and Meena even when the new card's words match neither, counting zero honestly", async () => {
+    emptyStorage();
+    renderApp("/?view=book-again&booking=booking-spa");
+    fireEvent.click(await screen.findByRole("link", { name: "Find someone like Priya" }));
+    await heading(CAPTURE_HEADING);
+    writeAndBuild("I prefer light pressure and please avoid scented oils.");
+    await heading(SAVED_TEXT);
+    fireEvent.click(screen.getByRole("link", { name: "Done" }));
+    await heading("Someone like Priya");
+    const rows = within(
+      screen.getByRole("region", { name: "Matching professionals" }),
+    ).getAllByRole("listitem");
+    expect(rows).toHaveLength(2);
+    expect(at(rows, 0)).toHaveTextContent("Anita");
+    expect(at(rows, 1)).toHaveTextContent("Meena");
+    for (const row of rows) expect(row).toHaveTextContent("0 of 2 preferences match");
   });
 
-  it("keeps each professional's slots the same on every screen", async () => {
-    renderApp("/?view=book-again");
-    const priya = await screen.findByRole("link", { name: /Swedish massage · Priya/ });
-    await waitFor(() => expect(priya).toHaveTextContent(PRIYA_EARLIEST));
-    fireEvent.click(priya);
+  it("keeps each professional's next slot the same on every screen", async () => {
+    renderApp("/?view=book-again&booking=booking-spa");
     await heading("Swedish massage");
+    const best = option("Best available", "Anita");
     await waitFor(() =>
-      expect(screen.getByText("Earliest available").parentElement).toHaveTextContent(
-        PRIYA_EARLIEST,
-      ),
+      expect(best).toHaveTextContent("Next available: Today, 9 December · 10:00 AM"),
     );
     fireEvent.click(screen.getByRole("link", { name: "Find someone like Priya" }));
-    await heading("Your options");
+    await heading("Someone like Priya");
+    const anita = at(
+      within(screen.getByRole("region", { name: "Matching professionals" })).getAllByRole(
+        "listitem",
+      ),
+      0,
+    );
     await waitFor(() =>
-      expect(
-        screen.getByRole("region", { name: "Preferred professional: Priya" }),
-      ).toHaveTextContent(PRIYA_EARLIEST),
+      expect(anita).toHaveTextContent("Next available: Today, 9 December · 10:00 AM"),
     );
-    fireEvent.click(screen.getByRole("link", { name: "Choose a time with Priya" }));
-    await heading("Choose a time with Priya");
-    expect((await screen.findByText(/Earliest available:/)).closest("p")).toHaveTextContent(
-      PRIYA_EARLIEST,
+    fireEvent.click(within(anita).getByRole("link", { name: "Choose a time with Anita" }));
+    await heading("Choose a time with Anita");
+    expect(await screen.findByRole("radio", { name: /Next available/ })).toHaveTextContent(
+      "10:00 AM",
     );
+    expect(screen.getByRole("radio", { name: /Today/ })).toHaveAttribute("aria-checked", "true");
   });
 
   it("supports browser Back", async () => {
@@ -680,7 +716,7 @@ describe("Entry B: book again", () => {
     fireEvent.click(await screen.findByRole("link", { name: /Swedish massage/ }));
     await heading("Swedish massage");
     fireEvent.click(await screen.findByRole("link", { name: "Find someone like Priya" }));
-    await heading("Your options");
+    await heading("Someone like Priya");
     router.history.back();
     await heading("Swedish massage");
     router.history.back();
@@ -688,49 +724,139 @@ describe("Entry B: book again", () => {
   });
 });
 
-describe("Entry C: your professionals", () => {
+describe("Entry C: your professionals (professional-oriented)", () => {
   beforeEach(() => window.localStorage.clear());
   afterEach(() => window.localStorage.clear());
 
-  it("lists who has a card, opens Priya's with Book again, Edit card and delete", async () => {
+  it("lists Priya, Rahul and Sunita with their services and whether they have a card", async () => {
     renderApp("/?view=professionals");
     await heading("Your professionals");
-    const priya = await screen.findByRole("link", { name: /Priya · Spa/ });
-    expect(priya).toHaveTextContent("Preference card saved");
+    expect(await screen.findByRole("link", { name: /Priya · Spa/ })).toHaveTextContent(
+      "Preference card saved",
+    );
     expect(screen.getByRole("link", { name: /Rahul · Men's grooming/ })).toHaveTextContent(
       "No card yet",
     );
     expect(screen.getByRole("link", { name: /Sunita · Bathroom cleaning/ })).toHaveTextContent(
       "No card yet",
     );
+  });
 
-    fireEvent.click(priya);
-    await heading("Your spa preferences");
-    expect(screen.getByRole("button", { name: "Edit card" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Delete Priya's card" })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("link", { name: "Book again" }));
-    await heading("Swedish massage");
-    fireEvent.click(screen.getByRole("link", { name: "Back to Book again" }));
-    await heading("Book again");
-    renderAgain("/?view=professional&pro=priya");
-    await heading("Your spa preferences");
-    fireEvent.click(screen.getByRole("link", { name: "Back to Your professionals" }));
-    await heading("Your professionals");
-
+  it("books Rahul on his own screen: the selector, Continue, no card needed", async () => {
+    const router = renderApp("/?view=professionals");
     fireEvent.click(await screen.findByRole("link", { name: /Rahul · Men's grooming/ }));
-    // No card: straight into the same capture screen, about Rahul. Nothing is invented.
-    await heading("What did you like about Rahul?");
-    expect(screen.getByRole("textbox", { name: "Tell us what Rahul did well." })).toHaveValue("");
-    expect(screen.queryByRole("article")).toBeNull();
-    expect(screen.queryByRole("button", { name: "Edit card" })).toBeNull();
-    fireEvent.click(screen.getByRole("link", { name: "Back to Your professionals" }));
-    await heading("Your professionals");
+    await heading("Rahul");
+    expect(screen.getByText("Men's grooming")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 2, name: "Choose a date and time" })).toBeVisible();
+    const time = await screen.findByRole("radio", { name: /Next available/ });
+    expect(time).toHaveTextContent("10:00 AM");
+    expect(time).toHaveAttribute("aria-checked", "false");
+    expect(screen.queryByText(/Selected/)).toBeNull();
+    expect(screen.queryByText(/sample|Asia\/Kolkata|time zone|48 hours/i)).toBeNull();
+    expect(screen.getByRole("button", { name: "Continue" })).toBeDisabled();
+
+    fireEvent.click(screen.getByRole("radio", { name: "1:30 PM" }));
+    expect(screen.getByText(/^Selected:/).parentElement).toHaveTextContent(
+      "Selected: Today, 9 December · 1:30 PM",
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+    await heading("Time selected");
+    expect(router.state.location.search).toMatchObject({
+      view: "appointment",
+      who: "rahul",
+      at: "2026-12-09T13:30",
+      pro: "rahul",
+    });
+    expect(screen.getByRole("status")).toHaveTextContent("No appointment has been booked");
+    expect(storedCards()).toEqual(INITIAL_PREFERENCE_CARDS);
+    fireEvent.click(screen.getByRole("link", { name: /^Back/ }));
+    await heading("Rahul");
+  });
+
+  it("offers an optional Preference Card below the selector, then returns to the professional", async () => {
+    renderApp("/?view=professional&pro=sunita");
+    await heading("Sunita");
+    const optional = screen.getByRole("region", { name: /Preference Card/ });
+    expect(optional).toHaveTextContent("You don't need one to book.");
+    // The selector comes first.
+    expect(
+      screen.getByRole("radiogroup", { name: "Date" }).compareDocumentPosition(optional) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    fireEvent.click(within(optional).getByRole("link", { name: "Create a Preference Card" }));
+    await heading("What did you like about Sunita?");
+    expect(screen.getByRole("textbox", { name: "Tell us what Sunita did well." })).toHaveValue("");
+    fireEvent.change(screen.getByRole("textbox"), {
+      target: { value: "Sunita scrubbed the grout carefully and left the floor dry." },
+    });
+    fireEvent.click(buildButton());
+    await heading(SAVED_TEXT);
+    expect(screen.getByText(/Preferred professional:/)).toHaveTextContent("Sunita");
+    fireEvent.click(screen.getByRole("link", { name: "Done" }));
+    await heading("Sunita");
+    // The card now shows below the selector, with edit and delete.
+    expect(chipsOf("Your bathroom cleaning preferences")).toHaveLength(2);
+    expect(screen.getByRole("button", { name: "Edit card" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Delete Sunita's card" })).toBeInTheDocument();
+    expect(screen.getByRole("radiogroup", { name: "Date" })).toBeInTheDocument();
+  });
+
+  it("keeps Sunita's avoid example as an avoid chip", async () => {
+    renderApp("/?view=professional&pro=sunita");
+    fireEvent.click(await screen.findByRole("link", { name: "Create a Preference Card" }));
+    await heading("What did you like about Sunita?");
+    tapExampleAndBuild("Avoid strongly scented cleaning products.");
+    await heading(SAVED_TEXT);
+    const chips = chipsOf("Your bathroom cleaning preferences");
+    expect(chips).toHaveLength(1);
+    expect(at(chips, 0)).toMatch(/^Avoid /);
+  });
+
+  it("shows Priya unavailable with her next slot in one line and two actions", async () => {
+    renderApp("/?view=professional&pro=priya");
+    await heading("Priya");
+    expect(await screen.findByText("Priya isn't available right now.")).toBeVisible();
+    await waitFor(() =>
+      expect(screen.getByText(/^Next available:/)).toHaveTextContent(
+        "Next available: Today, 9 December · 11:30 AM",
+      ),
+    );
+    expect(screen.queryByRole("radiogroup")).toBeNull();
+    expect(screen.queryByText(/sample|Asia\/Kolkata|time zone|48 hours/i)).toBeNull();
+    fireEvent.click(screen.getByRole("link", { name: "Choose Priya's next available slot" }));
+    await heading("Choose a time with Priya");
+    expect(await screen.findByRole("radio", { name: /Next available/ })).toHaveTextContent(
+      "11:30 AM",
+    );
+    fireEvent.click(screen.getByRole("link", { name: /^Back/ }));
+    await heading("Priya");
+    fireEvent.click(screen.getByRole("link", { name: "Find someone like Priya" }));
+    await heading("Someone like Priya");
+    expect(screen.getByText("3 of 4 preferences match")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("link", { name: /^Back/ }));
+    await heading("Priya");
+  });
+
+  it("without Priya's card, Find someone like Priya creates one with the AI, then Anita and Meena", async () => {
+    emptyStorage();
+    renderApp("/?view=professional&pro=priya");
+    fireEvent.click(await screen.findByRole("link", { name: "Find someone like Priya" }));
+    await heading(CAPTURE_HEADING);
+    tapExampleAndBuild();
+    await heading(SAVED_TEXT);
+    fireEvent.click(screen.getByRole("link", { name: "Done" }));
+    await heading("Someone like Priya");
+    expect(screen.getByText("Anita")).toBeInTheDocument();
+    expect(screen.getByText("Meena")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("link", { name: /^Back/ }));
+    await heading("Priya");
+    expect(screen.getByRole("button", { name: "Edit card" })).toBeInTheDocument();
   });
 
   it("edits Priya's card inline: change, remove and add, then save explicitly", async () => {
     renderApp("/?view=professional&pro=priya");
-    await heading("Your spa preferences");
-    fireEvent.click(screen.getByRole("button", { name: "Edit card" }));
+    await heading("Priya");
+    fireEvent.click(await screen.findByRole("button", { name: "Edit card" }));
 
     const first = screen.getByRole("textbox", { name: "Preference 1" });
     expect(first).toHaveValue("Medium pressure");
@@ -757,7 +883,6 @@ describe("Entry C: your professionals", () => {
     const sample = at(INITIAL_PREFERENCE_CARDS, 0);
     expect(edited.id).toBe(sample.id);
     expect(edited.preferredProfessional).toEqual({ id: "priya", name: "Priya" });
-    // Unchanged items keep the customer's original words; edits are the customer's own.
     expect(edited.preferences[1]).toEqual(sample.preferences[1]);
     expect(edited.preferences[0]).toMatchObject({ label: "Light pressure", source: "customer" });
     expect(edited.preferences[3]).toMatchObject({ label: "Avoid strong pressure", avoid: true });
@@ -765,8 +890,8 @@ describe("Entry C: your professionals", () => {
 
   it("leaves the card as it was on Cancel, and won't save an empty card", async () => {
     renderApp("/?view=professional&pro=priya");
-    await heading("Your spa preferences");
-    fireEvent.click(screen.getByRole("button", { name: "Edit card" }));
+    await heading("Priya");
+    fireEvent.click(await screen.findByRole("button", { name: "Edit card" }));
     for (const name of ["Medium pressure", "Fragrance-free oil", "Feet first", "Swedish technique"])
       fireEvent.click(screen.getByRole("button", { name: `Remove ${name}` }));
     fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
@@ -774,79 +899,6 @@ describe("Entry C: your professionals", () => {
     expect(storedCards()).toEqual(INITIAL_PREFERENCE_CARDS);
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
     expect(chipsOf("Your spa preferences")).toHaveLength(4);
-    expect(storedCards()).toEqual(INITIAL_PREFERENCE_CARDS);
-  });
-
-  it("creates Sunita's card: capture, real extraction, saved confirmation, Done", async () => {
-    const router = renderApp("/?view=professionals");
-    fireEvent.click(await screen.findByRole("link", { name: /Sunita · Bathroom cleaning/ }));
-
-    await heading("What did you like about Sunita?");
-    expect(router.state.location.search).toMatchObject({ view: "describe", pro: "sunita" });
-    const box = screen.getByRole("textbox", { name: "Tell us what Sunita did well." });
-    expect(box).toHaveValue("");
-    expect(screen.getAllByRole("button").map((button) => button.textContent)).toEqual([
-      "Use the example: Clean bathroom surfaces thoroughly.",
-      "Use the example: Avoid strongly scented cleaning products.",
-      "Build my card",
-    ]);
-    // No Find similar or Edit card in this walkthrough.
-    expect(screen.queryByRole("link", { name: "Find similar" })).toBeNull();
-    expect(screen.queryByRole("button", { name: "Edit card" })).toBeNull();
-
-    // Her own words go to the AI; nothing is saved until the extraction succeeds.
-    fireEvent.change(box, {
-      target: { value: "Sunita scrubbed the grout carefully and left the floor dry." },
-    });
-    expect(storedCards()).toEqual(INITIAL_PREFERENCE_CARDS);
-    fireEvent.click(buildButton());
-
-    await heading(SAVED_TEXT);
-    expect(chipsOf("Your bathroom cleaning preferences")).toHaveLength(2);
-    expect(screen.getByText(/Preferred professional:/)).toHaveTextContent("Sunita");
-    const sunita = storedCards().find((card) => card.category === "Bathroom cleaning");
-    expect(sunita?.preferredProfessional).toEqual({ id: "sunita", name: "Sunita" });
-    expect(sunita?.preferences.every((item) => item.source === "ai")).toBe(true);
-
-    fireEvent.click(screen.getByRole("link", { name: "Done" }));
-    await heading("Your professionals");
-    expect(screen.getByRole("link", { name: /Sunita · Bathroom cleaning/ })).toHaveTextContent(
-      "Preference card saved",
-    );
-
-    // After a refresh her card opens in the same editor as Priya's.
-    document.body.innerHTML = "";
-    renderApp("/?view=professionals");
-    fireEvent.click(await screen.findByRole("link", { name: /Sunita · Bathroom cleaning/ }));
-    await heading("Your bathroom cleaning preferences");
-    fireEvent.click(screen.getByRole("button", { name: "Edit card" }));
-    fireEvent.change(screen.getByRole("textbox", { name: "Add a preference" }), {
-      target: { value: "Avoid bleach" },
-    });
-    fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
-    expect(await screen.findByText("Changes saved")).toBeInTheDocument();
-    expect(chipsOf("Your bathroom cleaning preferences")).toContain("Avoid bleach");
-  });
-
-  it("keeps Sunita's avoid example as an avoid chip", async () => {
-    renderApp("/?view=professionals");
-    fireEvent.click(await screen.findByRole("link", { name: /Sunita · Bathroom cleaning/ }));
-    await heading("What did you like about Sunita?");
-    tapExampleAndBuild("Avoid strongly scented cleaning products.");
-    await heading(SAVED_TEXT);
-    const chips = chipsOf("Your bathroom cleaning preferences");
-    expect(chips).toHaveLength(1);
-    expect(at(chips, 0)).toMatch(/^Avoid /);
-    const sunita = storedCards().find((card) => card.category === "Bathroom cleaning");
-    expect(sunita?.preferences[0]?.avoid).toBe(true);
-  });
-
-  it("opens Sunita's capture from a link and invents nothing; Back saves nothing", async () => {
-    renderApp("/?view=professional&pro=sunita");
-    await heading("What did you like about Sunita?");
-    expect(screen.getByRole("textbox")).toHaveValue("");
-    fireEvent.click(screen.getByRole("link", { name: "Back to Your professionals" }));
-    await heading("Your professionals");
     expect(storedCards()).toEqual(INITIAL_PREFERENCE_CARDS);
   });
 });
@@ -859,10 +911,10 @@ describe("Deleting a professional's card", () => {
     const priya = at(INITIAL_PREFERENCE_CARDS, 0);
     storeCards([priya, RAHUL_CARD, SUNITA_CARD]);
     renderApp("/?view=professional&pro=rahul");
-    await heading("Your men's grooming preferences");
+    await heading("Rahul");
 
     // Keep card: nothing changes.
-    fireEvent.click(screen.getByRole("button", { name: "Delete Rahul's card" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Delete Rahul's card" }));
     fireEvent.click(await screen.findByRole("button", { name: "Keep card" }));
     expect(storedCards()).toEqual([priya, RAHUL_CARD, SUNITA_CARD]);
 
@@ -877,8 +929,11 @@ describe("Deleting a professional's card", () => {
     );
     expect(storedCards()).toEqual([priya, SUNITA_CARD]);
 
-    // Rahul can get a new card through the normal capture journey.
+    // Rahul can get a new card, and can still be booked without one.
     fireEvent.click(screen.getByRole("link", { name: /Rahul · Men's grooming/ }));
+    await heading("Rahul");
+    expect(screen.getByRole("radiogroup", { name: "Date" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("link", { name: "Create a Preference Card" }));
     await heading("What did you like about Rahul?");
     tapExampleAndBuild("A low fade, a sharp beard line and no hair products.");
     await heading(SAVED_TEXT);
@@ -892,8 +947,8 @@ describe("Deleting a professional's card", () => {
   it("deletes from inside the editor too", async () => {
     storeCards([at(INITIAL_PREFERENCE_CARDS, 0), SUNITA_CARD]);
     renderApp("/?view=professional&pro=sunita");
-    await heading("Your bathroom cleaning preferences");
-    fireEvent.click(screen.getByRole("button", { name: "Edit card" }));
+    await heading("Sunita");
+    fireEvent.click(await screen.findByRole("button", { name: "Edit card" }));
     fireEvent.click(screen.getByRole("button", { name: "Delete card" }));
     fireEvent.click(await screen.findByRole("button", { name: "Delete card" }));
     await heading("Your professionals");
@@ -903,18 +958,17 @@ describe("Deleting a professional's card", () => {
     expect(storedCards()).toEqual([at(INITIAL_PREFERENCE_CARDS, 0)]);
   });
 
-  it("deletes Priya's card without changing Rahul's or Sunita's, and Book again sees it gone", async () => {
+  it("deletes Priya's card without changing Rahul's or Sunita's; Find someone like Priya then asks for a card", async () => {
     storeCards([at(INITIAL_PREFERENCE_CARDS, 0), RAHUL_CARD, SUNITA_CARD]);
     renderApp("/?view=professional&pro=priya");
-    await heading("Your spa preferences");
-    fireEvent.click(screen.getByRole("button", { name: "Delete Priya's card" }));
+    await heading("Priya");
+    fireEvent.click(await screen.findByRole("button", { name: "Delete Priya's card" }));
     fireEvent.click(await screen.findByRole("button", { name: "Delete card" }));
     await heading("Your professionals");
     expect(storedCards()).toEqual([RAHUL_CARD, SUNITA_CARD]);
     renderAgain("/?view=book-again&booking=booking-spa");
     fireEvent.click(await screen.findByRole("link", { name: "Find someone like Priya" }));
-    await heading("Your options");
-    expect(screen.getByText(/Based on the service only/)).toBeInTheDocument();
+    await heading(CAPTURE_HEADING);
   });
 });
 

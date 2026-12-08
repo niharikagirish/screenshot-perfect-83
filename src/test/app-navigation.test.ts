@@ -104,18 +104,33 @@ describe("Top-level screen navigation", () => {
       { view: "book-again", bookingId: "booking-spa" },
       { view: "saved", cardId: "card-1", bookingId: null, professionalId: null },
       { view: "saved", cardId: "card-1", bookingId: "booking-bathroom", professionalId: "sunita" },
-      { view: "choose", professionalId: "priya", bookingId: "booking-spa", slotKey: null },
+      {
+        view: "choose",
+        professionalId: "priya",
+        bookingId: "booking-spa",
+        slotKey: null,
+        returnTo: null,
+      },
+      {
+        view: "choose",
+        professionalId: "priya",
+        bookingId: "booking-spa",
+        slotKey: null,
+        returnTo: "priya",
+      },
       {
         view: "choose",
         professionalId: "anita",
         bookingId: "booking-spa",
         slotKey: "2026-12-09T14:00",
+        returnTo: null,
       },
       {
         view: "appointment",
         professionalId: "rahul",
         slotKey: "2026-12-09T10:00",
         bookingId: "booking-grooming",
+        returnTo: "rahul",
       },
       { view: "matches", cardId: null, bookingId: "booking-spa", professionalId: null },
       { view: "card", cardId: "card-1", bookingId: "booking-spa" },
@@ -182,7 +197,26 @@ describe("Top-level screen navigation", () => {
         },
         null,
       ),
-    ).toEqual({ view: "professionals" });
+    ).toEqual({ view: "professional", professionalId: "rahul" });
+    // From "Your professionals", the selector and its confirmation go back to the professional.
+    expect(
+      parentScreen(
+        { view: "choose", professionalId: "priya", bookingId: "booking-spa", returnTo: "priya" },
+        null,
+      ),
+    ).toEqual({ view: "professional", professionalId: "priya" });
+    expect(
+      parentScreen(
+        {
+          view: "appointment",
+          professionalId: "rahul",
+          slotKey: "2026-12-09T10:00",
+          bookingId: "booking-grooming",
+          returnTo: "rahul",
+        },
+        null,
+      ),
+    ).toEqual({ view: "professional", professionalId: "rahul" });
     expect(
       parentScreen({ view: "choose", professionalId: "priya", bookingId: "booking-spa" }, null),
     ).toEqual({ view: "book-again", bookingId: "booking-spa" });

@@ -33,6 +33,7 @@ export function EditableCard({
   professionalId,
   note,
   justSaved = false,
+  embedded = false,
   onDeleted,
 }: {
   card: PreferenceCard;
@@ -42,6 +43,11 @@ export function EditableCard({
   note?: ReactNode;
   /** The card was just created: say it was saved. */
   justSaved?: boolean;
+  /**
+   * Part of a professional's booking screen ("Your professionals"): the title is a
+   * section heading and there is no Book again button, since booking is already above.
+   */
+  embedded?: boolean;
   /** After a confirmed delete; the screen decides where to go. */
   onDeleted: () => void;
 }) {
@@ -59,7 +65,13 @@ export function EditableCard({
     <div className="space-y-5">
       {note}
       <div className="flex items-start justify-between gap-3">
-        <ScreenHeading id={headingId}>{cardTitle(card.category)}</ScreenHeading>
+        {embedded ? (
+          <h2 id={headingId} className="text-xl font-semibold tracking-tight">
+            {cardTitle(card.category)}
+          </h2>
+        ) : (
+          <ScreenHeading id={headingId}>{cardTitle(card.category)}</ScreenHeading>
+        )}
         {!editing ? (
           <DeleteCardDialog
             card={card}
@@ -102,17 +114,19 @@ export function EditableCard({
           ) : null}
           <SavedCard card={card} labelledBy={headingId} />
           <div className="flex flex-col gap-3">
-            <Link
-              to="/"
-              search={searchForScreen(
-                booking !== null
-                  ? { view: "book-again", bookingId: booking.id }
-                  : { view: "matches", cardId: card.id, bookingId: null, professionalId },
-              )}
-              className={cn(actionClass.primary, "w-full")}
-            >
-              {booking !== null ? "Book again" : "Find similar"}
-            </Link>
+            {embedded ? null : (
+              <Link
+                to="/"
+                search={searchForScreen(
+                  booking !== null
+                    ? { view: "book-again", bookingId: booking.id }
+                    : { view: "matches", cardId: card.id, bookingId: null, professionalId },
+                )}
+                className={cn(actionClass.primary, "w-full")}
+              >
+                {booking !== null ? "Book again" : "Find similar"}
+              </Link>
+            )}
             <button
               type="button"
               onClick={() => {

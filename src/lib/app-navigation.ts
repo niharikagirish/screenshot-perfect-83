@@ -12,9 +12,9 @@ import { isSlotKey } from "@/lib/sample-availability";
  * the browser's back button moves between screens.
  *
  * Three journeys start from Home: after a recent booking (booking → worked),
- * book again (book-again → choose → appointment, or matches) and your
- * professionals (professionals → professional, or describe → … → saved for a professional
- * with no card). Only screens that are actually built are listed. An unknown or invalid value falls
+ * book again (services → book-again → choose → appointment, or matches) and your
+ * professionals (professionals → professional, with the time selector on that screen →
+ * appointment; matches or describe → … → saved). Only screens that are actually built are listed. An unknown or invalid value falls
  * back to Home: the URL is never trusted to open a screen that does not exist. Screens
  * that need an in-memory draft (result, confirm) fall back to Home when the draft
  * is missing, for example after a refresh.
@@ -58,11 +58,11 @@ export interface HomeSearch {
   category?: ServiceCategory;
   /** A saved card's id, for the saved, card and matches screens. */
   card?: string;
-  /** A past professional, for the professional screen. */
+  /** A past professional: the professional screen, or the Entry C screen to return to. */
   pro?: ProfessionalId;
   /** Any sample professional, for the time selector and its confirmation. */
   who?: string;
-  /** A sample slot, "YYYY-MM-DDTHH:MM" in the customer's local time. */
+  /** A sample slot, "YYYY-MM-DDTHH:MM" in Asia/Kolkata time. */
   at?: string;
 }
 
@@ -86,6 +86,8 @@ export type Screen =
       bookingId?: BookingId | null;
       /** The slot selected before, if any (for example after Back from the confirmation). */
       slotKey?: string | null;
+      /** Opened from "Your professionals": Back returns to this professional. */
+      returnTo?: ProfessionalId | null;
     }
   /** The prototype confirmation of a selected slot. Nothing is booked. */
   | {
@@ -93,6 +95,8 @@ export type Screen =
       professionalId: string | null;
       slotKey: string | null;
       bookingId?: BookingId | null;
+      /** Opened from "Your professionals": the professional screen to return to. */
+      returnTo?: ProfessionalId | null;
     }
   | {
       view: "saved";
@@ -175,7 +179,12 @@ export function parseHomeSearch(raw: Record<string, unknown>): HomeSearch {
     search.card = card;
   }
   if (
-    (view === "professional" || view === "describe" || view === "matches" || view === "saved") &&
+    (view === "professional" ||
+      view === "describe" ||
+      view === "matches" ||
+      view === "saved" ||
+      view === "choose" ||
+      view === "appointment") &&
     isProfessionalId(raw["pro"])
   ) {
     search.pro = raw["pro"];
@@ -210,6 +219,7 @@ export function screenFromSearch(search: HomeSearch): Screen {
         professionalId: search.who ?? null,
         bookingId: search.booking ?? null,
         slotKey: search.at ?? null,
+        returnTo: search.pro ?? null,
       };
     case "appointment":
       return {
@@ -217,6 +227,7 @@ export function screenFromSearch(search: HomeSearch): Screen {
         professionalId: search.who ?? null,
         slotKey: search.at ?? null,
         bookingId: search.booking ?? null,
+        returnTo: search.pro ?? null,
       };
     case "saved":
       return {
@@ -275,6 +286,7 @@ export function searchForScreen(screen: Screen): HomeSearch {
       const search: HomeSearch = withBooking({ view: screen.view }, screen.bookingId);
       if (screen.professionalId !== null) search.who = screen.professionalId;
       if (screen.slotKey !== null && screen.slotKey !== undefined) search.at = screen.slotKey;
+      if (screen.returnTo !== null && screen.returnTo !== undefined) search.pro = screen.returnTo;
       return search;
     }
     case "saved": {
@@ -332,9 +344,9 @@ export function parentScreen(screen: Screen, captureScreen: Screen | null): Scre
     case "book-again":
       return screen.bookingId === null ? { view: "home" } : { view: "book-again", bookingId: null };
     case "describe":
-      // "Your professionals" opens the capture directly for a professional with no card.
+      // "Your professionals": back to the professional the card is for.
       if (screen.professionalId !== null && screen.professionalId !== undefined) {
-        return { view: "professionals" };
+        return { view: "professional", professionalId: screen.professionalId };
       }
       return screen.bookingId === null || screen.bookingId === undefined
         ? { view: "home" }
@@ -344,10 +356,17 @@ export function parentScreen(screen: Screen, captureScreen: Screen | null): Scre
       // The card preview goes back to where the customer wrote their words.
       return captureScreen ?? { view: "home" };
     case "choose":
+      if (screen.returnTo !== null && screen.returnTo !== undefined) {
+        return { view: "professional", professionalId: screen.returnTo };
+      }
       return screen.bookingId === null || screen.bookingId === undefined
         ? { view: "home" }
         : { view: "book-again", bookingId: screen.bookingId };
     case "appointment":
+      // From "Your professionals", the selector is on the professional's own screen.
+      if (screen.returnTo !== null && screen.returnTo !== undefined) {
+        return { view: "professional", professionalId: screen.returnTo };
+      }
       return {
         view: "choose",
         professionalId: screen.professionalId,

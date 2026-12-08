@@ -1,6 +1,8 @@
+import type { PreferenceCard } from "@/data/sample";
 import type { BookingId, ProfessionalId, Screen } from "@/lib/app-navigation";
+import { cardForProfessional } from "@/lib/card-draft";
 
-import { findBooking, unavailableAtUsualTime } from "./booking-data";
+import { findBooking, isUnavailable, type Booking } from "./booking-data";
 
 export interface CardAction {
   label: string;
@@ -13,23 +15,43 @@ export function cardTitle(category: string): string {
 }
 
 /**
- * Where Done goes after a save: "Your professionals" back to the list, Book again on to
- * Your options (or back to the booking when its professional is free), and after a
- * recent booking, Home.
+ * Where Done goes after a save:
+ * - "Your professionals": to Your options when the professional isn't available (the card
+ *   was made to find someone like them), otherwise back to the professional;
+ * - Book again ("Find someone like Priya" without a card): on to Your options;
+ * - after a recent booking: Home.
  */
 export function doneTarget(
   cardId: string,
   bookingId: BookingId | null,
   professionalId: ProfessionalId | null,
 ): Screen {
-  if (professionalId !== null) return { view: "professionals" };
+  const booking = findBooking(bookingId);
+  const unavailable = booking !== null && isUnavailable(booking);
+  if (professionalId !== null) {
+    return unavailable
+      ? { view: "matches", cardId, bookingId, professionalId }
+      : { view: "professional", professionalId };
+  }
   if (bookingId !== null) {
-    // Book again: when the professional isn't free, on to Your options; otherwise back
-    // to the booking, where the new card now shows with "Continue with …".
-    const booking = findBooking(bookingId);
-    return booking !== null && unavailableAtUsualTime(booking)
-      ? { view: "matches", cardId, bookingId }
-      : { view: "book-again", bookingId };
+    return unavailable ? { view: "matches", cardId, bookingId } : { view: "book-again", bookingId };
   }
   return { view: "home" };
+}
+
+/**
+ * "Find someone like Priya": with her saved card, straight to Your options; without one,
+ * the existing AI card creation about her first (Done then opens Your options).
+ * `professionalId` is set from "Your professionals", so Back returns there.
+ */
+export function findSimilarTarget(
+  cards: readonly PreferenceCard[],
+  booking: Booking,
+  professionalId: ProfessionalId | null,
+): Screen {
+  const card =
+    booking.professionalId === null ? null : cardForProfessional(cards, booking.professionalId);
+  return card !== null
+    ? { view: "matches", cardId: card.id, bookingId: booking.id, professionalId }
+    : { view: "describe", category: booking.category, bookingId: booking.id, professionalId };
 }

@@ -70,6 +70,40 @@ function relate(preference: PreferenceItem, tag: string): "covers" | "contradict
   return negated ? "contradicts" : "covers";
 }
 
+export interface ProfessionalAssessment extends ProfessionalMatch {
+  /** The customer's preferences that this professional's tags contradict ("avoid" ones too). */
+  conflicts: PreferenceItem[];
+}
+
+/**
+ * Every professional in the card's category, with the preferences their tags cover and the
+ * ones they contradict: nothing is invented, and no one is hidden. Professionals with no
+ * conflict come first, then the most matches, then rating, then name.
+ */
+export function assessProfessionals(
+  card: MatchableCard,
+  professionals: readonly SampleProfessional[],
+): ProfessionalAssessment[] {
+  return professionals
+    .filter((professional) => professional.category === card.category)
+    .map((professional) => ({
+      professional,
+      matchedPreferences: card.preferences.filter((preference) =>
+        professional.tags.some((tag) => relate(preference, tag) === "covers"),
+      ),
+      conflicts: card.preferences.filter((preference) =>
+        professional.tags.some((tag) => relate(preference, tag) === "contradicts"),
+      ),
+    }))
+    .sort(
+      (a, b) =>
+        a.conflicts.length - b.conflicts.length ||
+        b.matchedPreferences.length - a.matchedPreferences.length ||
+        b.professional.rating - a.professional.rating ||
+        a.professional.name.localeCompare(b.professional.name),
+    );
+}
+
 /**
  * Returns professionals in the card's category (all have sample slots in the next 48
  * hours) whose tags cover at least one of the customer's preferences and contradict none

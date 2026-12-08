@@ -12,11 +12,11 @@ Customers repeat the same instructions at every visit ("medium pressure", "no sc
 
 Home ("Tell us how you like it done.") has exactly three cards:
 
-| Entry | Card                                                                | Purpose                                       |
-| ----- | ------------------------------------------------------------------- | --------------------------------------------- |
-| A     | After a recent booking · "Rate your visit and save what you liked." | Rate, describe, get a card.                   |
-| B     | Book again · "Find someone who'll do it your way."                  | Pick a time, or find someone like Priya.      |
-| C     | Your professionals · "See who has a Preference Card."               | See, edit or create each professional's card. |
+| Entry | Card                                                                | Purpose                                         |
+| ----- | ------------------------------------------------------------------- | ----------------------------------------------- |
+| A     | After a recent booking · "Rate your visit and save what you liked." | Rate, describe, get a card.                     |
+| B     | Book again · "Find someone who'll do it your way."                  | Pick a service, then a professional and a time. |
+| C     | Your professionals · "See who has a Preference Card."               | Book a professional; a card is optional.        |
 
 ### Entry A: after a recent booking
 
@@ -30,31 +30,29 @@ Home ("Tell us how you like it done.") has exactly three cards:
    - **New feedback replaces the card.** If the professional already has a card, the new extraction becomes that card's whole preference list (avoid items included): "I prefer light pressure and please avoid scented oils." leaves only Light pressure and Avoid scented oils. The card keeps its id, professional and service, and other professionals' cards are untouched. The old card changes only after extraction succeeded and the browser confirmed the save.
 6. Vague words, another service, AI unavailable, a timeout or an invalid AI answer keep the customer on the capture screen with an inline message and their words kept. Nothing is saved.
 
-### Entry B: book again
+### Entry B: book again (service-oriented)
 
-Book again lists Priya (Swedish massage), Rahul (Men's grooming) and Sunita (Bathroom cleaning), each with "Last visit …" and "Next free: …". Kitchen deep clean is not offered anywhere.
+**Availability.** Each professional has two or three sample times a day, worked out from the current moment and always shown in **Asia/Kolkata** time, whatever the browser's time zone: only future times (at least 30 minutes ahead) within the next 48 hours, so today's times while any remain, then tomorrow and the day after. Decision screens show only the next available slot; the full choice appears only in the date and time selector. The same times show on every screen and after a refresh. Nothing is booked.
 
-**Sample availability.** Each professional has two or three sample times a day. Times are worked out in the browser from its local clock and time zone (no fixed dates): only future times (at least 30 minutes ahead) within the next 48 hours, so today's times while any remain, then tomorrow and the day after. The same times show on every screen and after a refresh. Nothing is booked.
+**The date and time selector** (one for every professional, alternatives included): date buttons, that date's times underneath, the next available slot highlighted and labelled "Next available" (never selected for the customer), "Selected: …" only once the customer picks a time, and one **Continue**. Continue opens "Time selected" with the professional, date and time: "Prototype only. No appointment has been booked."
 
-**Choosing a time** (one selector for every professional, alternatives included): date buttons, the times for that date underneath, the earliest marked "Earliest available", the selection shown, and one **Continue**. Nothing is preselected. Continue opens "Time selected" with the professional, date and time, and says no appointment has been booked.
+1. **Book again** lists only the services completed before, with their last booking date ("Swedish massage · Last booked Yesterday, 7 December"). No professional names or availability. Kitchen deep clean is not offered anywhere.
+2. A service shows **Your previous professional** and **Best available** (the highest-rated other professional for the service), each with their next available slot.
+3. **Rahul or Sunita (available):** **Book with Rahul** or **Book with Arjun** (Best available); both open the selector directly. No Preference Card is asked for.
+4. **Priya (unavailable):** "Priya isn't available right now." with her next available slot, then:
+   - **Check Priya's next available slot** → the selector with her next slot highlighted; any other slot can be chosen.
+   - **Find someone like Priya** → "Someone like Priya":
+     - **With her Preference Card** (seeded): Anita and Meena, each with a genuine "N of M preferences match" count, any preference their profile conflicts with ("Doesn't fit: …"), and their next available slot.
+     - **Without a card:** the existing AI card creation about Priya → "Preference Card saved" → **Done** → Anita and Meena, matched to the new card.
+   - **Book with Anita** (Best available) → the selector, with no card needed.
 
-1. **Swedish massage · Priya:** "Priya isn't available at your selected time." (the sample's usual 10:00 AM, which Priya never has), her earliest available time and her other times within 48 hours. Two actions:
-   - **Choose Priya's next available slot** → the time selector → "Time selected".
-   - **Find someone like Priya** → Your options:
-     - **With a Preference Card** (Priya's is seeded): Priya first as **your preferred professional** with her next time (never shown as an error), then "Or someone like Priya": up to two alternatives with ratings, "N of M preferences match" and their earliest time.
-     - **Without a card:** "Other spa professionals", clearly labelled as based on the service only, with no match counts and no invented preferences, plus a link to create a card.
-2. **Rahul or Sunita (available):** "{name} is available", the earliest time and other times. If the professional has a card it is shown with **Continue with {name}** (no new card asked for); otherwise "No Preference Card for {name} yet." with Continue and **Create a Preference Card**. After a delete or Reset demo the no-card view shows again.
+### Entry C: your professionals (professional-oriented)
 
-### Entry C: your professionals
+Your professionals lists Priya · Spa, Rahul · Men's grooming and Sunita · Bathroom cleaning, with "Preference card saved" or "No card yet".
 
-- **Each professional with a card** ("Preference card saved"): **Book again**, **Edit card** and a small bin icon to delete the card (also "Delete card" inside the editor). Delete asks for confirmation, removes only that card and returns the professional to "No card yet", ready for a new card.
-- **Priya · Spa** ("Preference card saved"): her card with **Book again** and **Edit card**. Editing is inline: change, remove (bin button) or add chips, then **Save changes** or **Cancel**. Changes persist.
-- **Sunita · Bathroom cleaning** ("No card yet"), the presentation walkthrough:
-  1. Select Sunita. Card creation starts directly: "What did you like about Sunita?" / "Tell us what Sunita did well.", with an empty text box.
-  2. Type freely, or tap an optional example: "Clean bathroom surfaces thoroughly." or "Avoid strongly scented cleaning products." (illustrative phrases, not facts about Sunita).
-  3. **Build my card** → real AI → the separate confirmation: "Preference Card saved", "Your bathroom cleaning preferences", the chips, "Preferred professional: Sunita", **Done** (back to Your professionals, where she now shows "Preference card saved").
-  - There is no Find similar or Edit card step in this walkthrough. Afterwards her card opens with the **same editor and styling as Priya's**.
-- **Rahul · Men's grooming** ("No card yet"): the same capture journey, about Rahul. Nothing is invented for him.
+- **Rahul or Sunita (available):** their screen shows the date and time selector directly ("Choose a date and time", slots, **Continue** → "Time selected"; Back returns to the professional). Below it, an optional **Preference Card**: "You don't need one to book." **Create a Preference Card** opens the existing AI capture ("What did you like about Sunita?"); after "Preference Card saved", **Done** returns to the professional, where the card now shows.
+- **Priya (unavailable):** "Priya isn't available right now." and her next available slot in one line, then **Choose Priya's next available slot** (the selector) and **Find someone like Priya** (her saved card → Anita and Meena; no card → the AI card creation, save, then Anita and Meena).
+- **A saved card** shows below, with **Edit card** (inline: change, remove or add chips, then **Save changes** or **Cancel**) and a small bin icon to delete it (also "Delete card" in the editor). Delete asks first, removes only that card, and returns to Your professionals with "No card yet"; a new card can be created.
 
 AI capture (free text → AI → card) and manual editing (Edit card on a saved card) stay separate.
 
@@ -92,8 +90,8 @@ Errors are shown inline on the capture screen, under the customer's words, which
 `src/lib/preference-matching.ts` compares each chip with each synthetic professional's tags:
 
 - a tag that matches a preference counts towards the match;
-- a professional whose tag contradicts an "Avoid …" chip (for example tag "strong pressure" against "Avoid strong pressure") is excluded;
-- up to two alternatives are shown, with honest counts.
+- a tag that contradicts a chip (for example tag "aromatherapy oils" against "Avoid aromatherapy oils") is shown as "Doesn't fit: …";
+- "Someone like Priya" shows the other professionals for the service (Anita and Meena), professionals without conflicts first, with honest counts, including "0 of 2" when no words match.
 
 **Limits:**
 
@@ -122,7 +120,7 @@ Errors are shown inline on the capture screen, under the customer's words, which
 ```sh
 bun install --frozen-lockfile
 bunx vite dev --host 127.0.0.1 --port 8080   # http://127.0.0.1:8080
-bunx vitest run                              # 407 tests: unit, storage, availability, AI contract, journeys
+bunx vitest run                              # 412 tests: unit, storage, availability, AI contract, journeys
 bunx tsc --noEmit
 bunx eslint .
 bun run build                                # default build (cloudflare-module preset)
@@ -138,14 +136,14 @@ Home has a quiet **Reset demo** control under the three cards. After confirmatio
 
 ### Test Entry B with and without a card
 
-- **With a card:** Reset demo, then Book again → Swedish massage · Priya → Find someone like Priya → Your options (matched to the card).
-- **Without a card:** Your professionals → Priya → delete her card, then repeat: Your options shows service-based alternatives with no match counts.
-- **Choose a time:** "Choose Priya's next available slot", or "Choose a time with …" on any option → date → time → Continue → "Time selected" (nothing booked).
-- **Automated:** `src/test/journeys.test.tsx` ("Entry B: book again", "Deleting a professional's card", "Reset demo") runs with a fixed clock. There are no test controls in the customer interface.
+- **With a card:** Reset demo, then Book again → Swedish massage → Find someone like Priya → Anita and Meena matched to Priya's card.
+- **Without a card:** Your professionals → Priya → delete her card, then Book again → Swedish massage → Find someone like Priya → describe → Build my card → Done → Anita and Meena.
+- **Choose a time:** Check Priya's next available slot, Book with …, or Choose a time with … → date → time → Continue → "Time selected" (nothing booked).
+- **Automated:** `src/test/journeys.test.tsx` ("Entry B", "Entry C", "Deleting a professional's card", "Reset demo") runs at a fixed moment in Kolkata time. There are no test controls in the customer interface.
 
 ### Test Sunita's and Priya's cards
 
-- **Sunita:** reset storage → Your professionals → Sunita → type, or tap an example → Build my card → "Preference Card saved" → Done → refresh → Sunita → Edit card → change → Save changes. To run it again, reset storage.
+- **Sunita:** Reset demo → Your professionals → Sunita → Create a Preference Card → type, or tap an example → Build my card → "Preference Card saved" → Done → refresh → Sunita → Edit card → change → Save changes.
 - **Priya:** Your professionals → Priya → Edit card → change, remove or add → Save changes → refresh to confirm.
 
 ## Lovable hosting
@@ -166,7 +164,7 @@ Summary; details are in [docs/TECHNICAL_ARCHITECTURE.md](docs/TECHNICAL_ARCHITEC
 - **Complaint rules:** a fixed rule set plus the model's flag, so some cases may be missed or over-flagged.
 - **Edited and created chips:** stored as typed, with no AI check.
 - **Browser-only storage:** no sign-in, no server store, no rate limiting.
-- **Sample availability:** times come from a fixed daily pattern per professional, shifted to the browser's clock; the "selected time" Priya misses is the sample's usual 10:00 AM.
+- **Sample availability:** times come from a fixed daily pattern per professional, relative to now and shown in Asia/Kolkata time; Priya is always the unavailable case.
 - **Kitchen cleaning:** no longer offered to customers, but still a category in the AI contract.
 - **Nothing real is booked:** no booking, payment, messaging or support handoff.
 
