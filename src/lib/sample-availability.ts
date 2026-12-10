@@ -176,6 +176,12 @@ export function dayMonth(date: Date): string {
   return `${day} ${MONTHS[month] ?? ""}`;
 }
 
+/** "8 Dec": the short form, for a button. */
+export function shortDayMonth(date: Date): string {
+  const { day, month } = parts(date);
+  return `${day} ${(MONTHS[month] ?? "").slice(0, 3)}`;
+}
+
 /** "10:00 AM". */
 export function timeOfDay(date: Date): string {
   const { hours, minutes } = parts(date);

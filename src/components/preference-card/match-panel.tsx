@@ -16,7 +16,6 @@ export function MatchPanel({
   total,
   bookingId,
   returnTo = null,
-  showMatches = true,
 }: {
   alternatives: readonly Alternative[];
   /** Preferences on the card. */
@@ -24,13 +23,11 @@ export function MatchPanel({
   bookingId: BookingId | null;
   /** Opened from "Your professionals": Back from the selector returns there. */
   returnTo?: ProfessionalId | null;
-  /** False for Book again's "Skip": everyone available, with no "x of y match" labels. */
-  showMatches?: boolean;
 }) {
   const now = useNow();
   return (
     <div className="space-y-4">
-      <section aria-label={showMatches ? "Matching professionals" : "Available professionals"}>
+      <section aria-label="Matching professionals">
         {alternatives.length === 0 ? (
           <p className="text-lg text-muted-foreground">
             No other professional offers this service yet.
@@ -47,19 +44,17 @@ export function MatchPanel({
                     <span className="sr-only"> out of 5</span>
                   </p>
                 </div>
-                {showMatches ? (
-                  <p
-                    className={cn(
-                      "mt-2 inline-block rounded-full px-3 py-1 font-medium",
-                      matched > 0
-                        ? "bg-success-surface text-success"
-                        : "bg-secondary text-foreground",
-                    )}
-                  >
-                    {matched} of {total} preferences match
-                  </p>
-                ) : null}
-                {showMatches && conflicts.length > 0 ? (
+                <p
+                  className={cn(
+                    "mt-2 inline-block rounded-full px-3 py-1 font-medium",
+                    matched > 0
+                      ? "bg-success-surface text-success"
+                      : "bg-secondary text-foreground",
+                  )}
+                >
+                  {matched} of {total} preferences match
+                </p>
+                {conflicts.length > 0 ? (
                   <p className="mt-2 text-base">
                     <span className="font-medium">Doesn't fit: </span>
                     {conflicts.join(", ")}

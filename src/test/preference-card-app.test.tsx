@@ -39,11 +39,7 @@ describe("Preference Card app", () => {
     // Each tile's purple action reads "Explore journey"; only Entry C is a proposed feature.
     for (const link of links) expect(link).toHaveTextContent("Explore journey");
     expect(screen.getByText("Tell us how you like it done.")).toBeVisible();
-    expect(
-      screen.getByText(
-        "These entry points represent different moments in the Urban Company app. They are brought together to make each journey easy to explore.",
-      ),
-    ).toBeVisible();
+    expect(screen.queryByText(/These entry points represent/)).toBeNull();
     const proposed = within(journeys).getAllByText("Proposed feature");
     expect(proposed).toHaveLength(1);
     expect(proposed[0]?.closest("li")).toHaveTextContent("Your professionals");

@@ -67,10 +67,6 @@ export function HomeScreen() {
           <span id="home-intro">Preference Card</span>
         </ScreenHeading>
         <p className="mt-3 text-lg text-muted-foreground">Tell us how you like it done.</p>
-        <p className="mt-3 text-sm text-muted-foreground">
-          These entry points represent different moments in the Urban Company app. They are brought
-          together to make each journey easy to explore.
-        </p>
       </section>
 
       {cardsState.status === "unavailable" || cardsState.status === "corrupted" ? (

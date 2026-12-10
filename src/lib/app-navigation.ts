@@ -34,7 +34,6 @@ export const APP_VIEWS = [
   "saved",
   "card",
   "matches",
-  "available",
   "professionals",
   "professional",
 ] as const;
@@ -79,8 +78,6 @@ export type Screen =
     }
   | { view: "booking"; bookingId: BookingId | null }
   | { view: "book-again"; bookingId: BookingId | null }
-  /** Book again's "Skip": everyone available for the service, unranked, with no card. */
-  | { view: "available"; bookingId: BookingId | null }
   | { view: "worked"; bookingId: BookingId | null }
   /** The date and time selector for one professional. Nothing is booked. */
   | {
@@ -132,7 +129,6 @@ const BOOKING_VIEWS: readonly AppView[] = [
   "saved",
   "card",
   "matches",
-  "available",
 ];
 const CARD_VIEWS: readonly AppView[] = ["saved", "card", "matches"];
 
@@ -219,7 +215,6 @@ export function screenFromSearch(search: HomeSearch): Screen {
     case "booking":
     case "worked":
     case "book-again":
-    case "available":
       return { view, bookingId: search.booking ?? null };
     case "choose":
       return {
@@ -288,7 +283,6 @@ export function searchForScreen(screen: Screen): HomeSearch {
     case "booking":
     case "worked":
     case "book-again":
-    case "available":
       return withBooking({ view: screen.view }, screen.bookingId);
     case "choose":
     case "appointment": {
@@ -352,8 +346,6 @@ export function parentScreen(screen: Screen, captureScreen: Screen | null): Scre
       return { view: "booking", bookingId: screen.bookingId };
     case "book-again":
       return screen.bookingId === null ? { view: "home" } : { view: "book-again", bookingId: null };
-    case "available":
-      return { view: "book-again", bookingId: screen.bookingId };
     case "describe":
       // "Your professionals": back to the professional the card is for.
       if (screen.professionalId !== null && screen.professionalId !== undefined) {

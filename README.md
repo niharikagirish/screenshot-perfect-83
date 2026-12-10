@@ -10,7 +10,7 @@ Customers repeat the same instructions at every visit ("medium pressure", "no sc
 
 ## The three entry points
 
-Home is headed "Preference Card" with "Tell us how you like it done." and a small note: "These entry points represent different moments in the Urban Company app. They are brought together to make each journey easy to explore." It has three white tiles, each with an icon and a purple **Explore journey →** action, and a visible **Reset demo** below them:
+Home is headed "Preference Card" with "Tell us how you like it done.". It has three white tiles, each with an icon and a purple **Explore journey →** action, and a visible **Reset demo** below them:
 
 | Entry | Tile                                               | Purpose                                                    |
 | ----- | -------------------------------------------------- | ---------------------------------------------------------- |
@@ -37,14 +37,13 @@ Home is headed "Preference Card" with "Tell us how you like it done." and a smal
 **The date and time selector** (one for every professional, alternatives included): date buttons, that date's times underneath, the next available slot highlighted and labelled "Next available" (never selected for the customer), "Selected: …" only once the customer picks a time, and one **Continue**. Continue opens "Time selected" with the professional, date and time: "Prototype only. No appointment has been booked."
 
 1. **Book again** lists only the services completed before, with their last booking date ("Swedish massage · Last booked Yesterday, 7 December"). No professional names or availability. Kitchen deep clean is not offered anywhere.
-2. A service shows **Your previous professional** (name, rating, "Preference Card saved" or "No Preference Card saved", next available slot) and **Best available**: a service-led option with **no professional's name, profile or rating**, only its earliest available time (the earliest across the service's other professionals). **Book best available** opens the date and time selector ("Choose a time", "{service} · Best available") and the usual "Time selected" confirmation ("Service: Best available").
+2. A service shows the previous professional in a purple box (described below for available and unavailable professionals) and **Best available**: a service-led option with **no professional's name, profile or rating**, only its earliest available time (the earliest across the service's other professionals). **Book best available** opens the date and time selector ("Choose a time", "{service} · Best available") and the usual "Time selected" confirmation ("Service: Best available").
 3. **Sunita (available):** **Book with Sunita** is an optional choice beside Best available; both open the selector directly. No Preference Card is asked for.
-4. **Priya and Rahul (unavailable):** "{name} isn't available right now." with their next available slot, then, in order:
-   1. **Check {name}'s next available slot** → the selector with their next slot highlighted; any other slot can be chosen.
+4. **Priya and Rahul (unavailable):** the purple box with a small "Unavailable" pill, name and rating, and "✓ Card saved" only when they have a card (Rahul yes, Priya no). Then, in order:
+   1. **Wait for {name} · {day, date} · {time}** (for example "Wait for Rahul · Today, 11 Dec · 10:00 AM") → the selector with their next slot highlighted; any other slot can be chosen.
    2. **Find someone like {name}** → "Someone like {name}" (Anita and Meena for Priya; Dev and Arjun for Rahul):
       - **With a Preference Card** (Rahul's is seeded): his three saved preference tiles (Low fade, Beard line-up, Quick service) with a small pencil **Edit card** link to the card, then the matches (Dev 2 of 3, Arjun 1 of 3), each with a genuine "N of M preferences match" count, any preference their profile conflicts with ("Doesn't fit: …"), and their next available slot.
       - **Without a card** (Priya, at the start of the demo): "What did you like about your experience with Priya?" → the existing AI extraction → "Review your Preference Card" (the extracted tiles) → **Save Preference Card** → "Preference Card saved" → **Done** → the matches for the new card. No matches show before the save.
-   - **Skip · show all available professionals** (under Find someone like {name}): no card is created; the previous professional's next slot first, then everyone else for the service by rating, with no match counts and the note "Showing everyone available. Save a card anytime to see best matches."
    3. **Book best available** → the selector, with no card needed.
 
 Professional names appear only for the previous professional and in similar-professional matches.
@@ -141,7 +140,7 @@ Home has a quiet **Reset demo** control under the three cards. After confirmatio
 
 - **With a card:** Reset demo, then Book again → Men's grooming ("Preference Card saved") → Find someone like Rahul → his three tiles with a pencil Edit card link, then Dev and Arjun matched to his card.
 - **Without a card:** Reset demo, then Book again → Swedish massage ("No Preference Card saved") → Find someone like Priya → "What did you like about your experience with Priya?" → Build my card → Review → Save Preference Card → "Preference Card saved" → Done → Anita and Meena.
-- **Choose a time:** Check Priya's next available slot, Book with …, or Choose a time with … → date → time → Continue → "Time selected" (nothing booked).
+- **Choose a time:** Wait for Priya, Book with …, or Choose a time with … → date → time → Continue → "Time selected" (nothing booked).
 - **Automated:** `src/test/journeys.test.tsx` ("Entry B", "Entry C", "Deleting a professional's card", "Reset demo") runs at a fixed moment in Kolkata time. There are no test controls in the customer interface.
 
 ### Test Sunita's and Rahul's cards
