@@ -8,6 +8,15 @@ export const SERVICE_CATEGORIES = [
 ] as const;
 
 export type ServiceCategory = (typeof SERVICE_CATEGORIES)[number];
+
+/**
+ * The services the prototype offers customers. Kitchen cleaning stays a category the AI
+ * can recognise (so its words are never filed under another service), but it is not
+ * offered anywhere in the customer journey.
+ */
+export const OFFERED_CATEGORIES: readonly ServiceCategory[] = SERVICE_CATEGORIES.filter(
+  (category) => category !== "Kitchen cleaning",
+);
 export type ExtractionCategory = ServiceCategory | "out_of_scope";
 export type PreferenceSource = "ai" | "customer";
 
@@ -16,16 +25,27 @@ export interface PreferenceItem {
   label: string;
   quote: string;
   source: PreferenceSource;
+  /** True for something the customer does not want ("Avoid strong pressure"). */
+  avoid?: boolean;
+}
+
+/**
+ * Optional link to the professional a card was captured with. It records where the
+ * preferences came from only; the preferences themselves never depend on it, and
+ * matching must not read it.
+ */
+export interface PreferredProfessional {
+  id: string;
+  name: string;
 }
 
 export interface PreferenceCard {
   id: string;
-  professionalId: string;
-  professionalName: string;
   category: ServiceCategory;
   preferences: PreferenceItem[];
   timing: PreferenceItem | null;
   frequency: PreferenceItem | null;
+  preferredProfessional: PreferredProfessional | null;
 }
 
 export interface SampleProfessional {
@@ -35,8 +55,6 @@ export interface SampleProfessional {
   rating: number;
   tags: string[];
   isPreferred: boolean;
-  availability: string;
-  availabilityStatus: "available" | "unavailable";
 }
 
 export const CUSTOMER = {
@@ -52,8 +70,6 @@ export const SAMPLE_PROFESSIONALS: SampleProfessional[] = [
     rating: 4.9,
     tags: ["medium pressure", "fragrance-free oil", "feet first", "Swedish"],
     isPreferred: true,
-    availability: "Tuesday 8 December · 10:00 AM",
-    availabilityStatus: "unavailable",
   },
   {
     id: "rahul",
@@ -62,8 +78,6 @@ export const SAMPLE_PROFESSIONALS: SampleProfessional[] = [
     rating: 4.8,
     tags: ["skin fade", "beard shaping", "quick service"],
     isPreferred: true,
-    availability: "Thursday 10 December · 11:00 AM",
-    availabilityStatus: "available",
   },
   {
     id: "sunita",
@@ -72,38 +86,37 @@ export const SAMPLE_PROFESSIONALS: SampleProfessional[] = [
     rating: 4.7,
     tags: ["eco products", "no strong smell", "detailed grout cleaning"],
     isPreferred: true,
-    availability: "Friday 11 December · 9:30 AM",
-    availabilityStatus: "available",
   },
   {
     id: "anita",
     name: "Anita",
     category: "Spa",
     rating: 4.8,
-    tags: ["medium pressure", "fragrance-free oil", "feet first", "deep tissue"],
+    tags: [
+      "medium pressure",
+      "fragrance-free oil",
+      "feet first",
+      "deep tissue",
+      "no scented oils",
+      "no scented products",
+    ],
     isPreferred: false,
-    availability: "Saturday 5 December · 10:00 AM",
-    availabilityStatus: "available",
   },
   {
     id: "meena",
     name: "Meena",
     category: "Spa",
     rating: 4.7,
-    tags: ["medium pressure", "aromatherapy oils", "feet first"],
+    tags: [
+      "medium pressure",
+      "aromatherapy oils",
+      "feet first",
+      "light pressure",
+      "hot towel",
+      "no scented oils",
+      "no scented products",
+    ],
     isPreferred: false,
-    availability: "Saturday 5 December · 11:30 AM",
-    availabilityStatus: "available",
-  },
-  {
-    id: "kavya",
-    name: "Kavya",
-    category: "Spa",
-    rating: 4.6,
-    tags: ["light pressure", "fragrance-free oil"],
-    isPreferred: false,
-    availability: "Sunday 6 December · 9:00 AM",
-    availabilityStatus: "available",
   },
   {
     id: "anjali",
@@ -112,8 +125,6 @@ export const SAMPLE_PROFESSIONALS: SampleProfessional[] = [
     rating: 4.8,
     tags: ["long layers", "curtain bangs", "heat protectant"],
     isPreferred: false,
-    availability: "Saturday 5 December · 10:30 AM",
-    availabilityStatus: "available",
   },
   {
     id: "divya",
@@ -122,8 +133,6 @@ export const SAMPLE_PROFESSIONALS: SampleProfessional[] = [
     rating: 4.7,
     tags: ["soft curls", "gentle heat", "hair wash first"],
     isPreferred: false,
-    availability: "Sunday 6 December · 12:00 PM",
-    availabilityStatus: "available",
   },
   {
     id: "arjun",
@@ -132,8 +141,6 @@ export const SAMPLE_PROFESSIONALS: SampleProfessional[] = [
     rating: 4.8,
     tags: ["skin fade", "beard shaping", "quick service"],
     isPreferred: false,
-    availability: "Saturday 5 December · 11:00 AM",
-    availabilityStatus: "available",
   },
   {
     id: "dev",
@@ -142,8 +149,6 @@ export const SAMPLE_PROFESSIONALS: SampleProfessional[] = [
     rating: 4.6,
     tags: ["low fade", "beard line-up", "detailed finish"],
     isPreferred: false,
-    availability: "Sunday 6 December · 9:30 AM",
-    availabilityStatus: "available",
   },
   {
     id: "leela",
@@ -152,8 +157,6 @@ export const SAMPLE_PROFESSIONALS: SampleProfessional[] = [
     rating: 4.8,
     tags: ["eco products", "no strong smell", "tile-safe products"],
     isPreferred: false,
-    availability: "Saturday 5 December · 9:00 AM",
-    availabilityStatus: "available",
   },
   {
     id: "ritu",
@@ -162,28 +165,6 @@ export const SAMPLE_PROFESSIONALS: SampleProfessional[] = [
     rating: 4.6,
     tags: ["detailed grout cleaning", "steam clean", "unscented products"],
     isPreferred: false,
-    availability: "Sunday 6 December · 11:00 AM",
-    availabilityStatus: "available",
-  },
-  {
-    id: "kiran",
-    name: "Kiran",
-    category: "Kitchen cleaning",
-    rating: 4.8,
-    tags: ["grease-focused clean", "food-safe products", "inside microwave"],
-    isPreferred: false,
-    availability: "Saturday 5 December · 9:30 AM",
-    availabilityStatus: "available",
-  },
-  {
-    id: "asha",
-    name: "Asha",
-    category: "Kitchen cleaning",
-    rating: 4.7,
-    tags: ["countertops last", "no strong smell", "inside cabinets"],
-    isPreferred: false,
-    availability: "Sunday 6 December · 10:00 AM",
-    availabilityStatus: "available",
   },
   {
     id: "nisha",
@@ -192,8 +173,6 @@ export const SAMPLE_PROFESSIONALS: SampleProfessional[] = [
     rating: 4.8,
     tags: ["top-to-bottom", "dust first", "eco products"],
     isPreferred: false,
-    availability: "Saturday 5 December · 10:00 AM",
-    availabilityStatus: "available",
   },
   {
     id: "reema",
@@ -202,31 +181,69 @@ export const SAMPLE_PROFESSIONALS: SampleProfessional[] = [
     rating: 4.6,
     tags: ["keep shoes off", "quiet service", "floors last"],
     isPreferred: false,
-    availability: "Sunday 6 December · 9:00 AM",
-    availabilityStatus: "available",
   },
 ];
 
-export const PAST_BOOKINGS = [
-  { id: "booking-spa", category: "Spa" as const, service: "Swedish massage", professionalId: "priya", when: "Completed today" },
-  { id: "booking-grooming", category: "Men's grooming" as const, service: "Men's grooming", professionalId: "rahul", when: "3 weeks ago" },
-  { id: "booking-bathroom", category: "Bathroom cleaning" as const, service: "Bathroom cleaning", professionalId: "sunita", when: "1 month ago" },
-];
+export interface PastBooking {
+  id: string;
+  category: ServiceCategory;
+  service: string;
+  /** The professional who did this synthetic visit, or null when none was recorded. */
+  professionalId: string | null;
+  /**
+   * How many days before today the synthetic visit was. Dates are worked out from the
+   * customer's own clock, so the sample never shows a stale or future visit.
+   */
+  daysAgo: number;
+  /** This booking's professional isn't available right now (Priya and Rahul in the sample). */
+  unavailable?: boolean;
+}
 
+export const PAST_BOOKINGS = [
+  {
+    id: "booking-spa",
+    category: "Spa" as const,
+    service: "Swedish massage",
+    professionalId: "priya",
+    daysAgo: 1,
+    // The sample's unavailable scenarios: Priya and Rahul aren't available right now.
+    unavailable: true,
+  },
+  {
+    id: "booking-grooming",
+    category: "Men's grooming" as const,
+    service: "Men's grooming",
+    professionalId: "rahul",
+    daysAgo: 21,
+    // Unavailable too: "Find someone like Rahul" works the same way as for Priya.
+    unavailable: true,
+  },
+  {
+    id: "booking-bathroom",
+    category: "Bathroom cleaning" as const,
+    service: "Bathroom cleaning",
+    professionalId: "sunita",
+    daysAgo: 30,
+  },
+] as const satisfies readonly PastBooking[];
+
+/**
+ * The demo's starting cards. Rahul has a saved Men's grooming card, so "Find someone like
+ * Rahul" goes straight to the matches (Dev and Arjun). Priya has none, so "Find someone like
+ * Priya" creates one first with the AI. Reset demo restores exactly this.
+ */
 export const INITIAL_PREFERENCE_CARDS: PreferenceCard[] = [
   {
-    id: "sample-priya-card",
-    professionalId: "priya",
-    professionalName: "Priya",
-    category: "Spa",
+    id: "sample-rahul-card",
+    category: "Men's grooming",
     preferences: [
-      { id: "sample-priya-1", label: "Medium pressure", quote: "medium pressure", source: "ai" },
-      { id: "sample-priya-2", label: "Fragrance-free oil", quote: "fragrance-free oil", source: "ai" },
-      { id: "sample-priya-3", label: "Feet first", quote: "feet first", source: "ai" },
-      { id: "sample-priya-4", label: "Swedish technique", quote: "Swedish", source: "ai" },
+      { id: "sample-rahul-1", label: "Low fade", quote: "low fade", source: "ai" },
+      { id: "sample-rahul-2", label: "Beard line-up", quote: "beard line-up", source: "ai" },
+      { id: "sample-rahul-3", label: "Quick service", quote: "quick service", source: "ai" },
     ],
     timing: null,
     frequency: null,
+    preferredProfessional: { id: "rahul", name: "Rahul" },
   },
 ];
 
