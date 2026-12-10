@@ -106,6 +106,13 @@ function BookAgainDetail({ booking }: { booking: Booking }) {
                 >
                   Find someone like {previous.name}
                 </Link>
+                <Link
+                  to="/"
+                  search={searchForScreen({ view: "available", bookingId: booking.id })}
+                  className="block text-center text-base text-muted-foreground underline underline-offset-4 hover:text-foreground"
+                >
+                  Skip · show all available professionals
+                </Link>
               </div>
             )}
           </>

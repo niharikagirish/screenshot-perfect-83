@@ -22,7 +22,7 @@ Home is headed "Preference Card" with "Tell us how you like it done." and a smal
 
 1. **How was your visit?** Swedish massage, Priya, Tuesday 8 December, five stars, Continue.
 2. **1–2 stars:** safety screen ("Sorry the visit wasn't right." / "We won't save preferences from this visit." / Back to home). No text box, no AI call, nothing saved.
-3. **3–5 stars:** an optional Preference Card invitation, "What did you like about Priya?" / "Tell us what Priya did well.", with **Not now** to leave without a card.
+3. **3–5 stars:** an optional Preference Card invitation, "What did you like about Priya?" / "Tell us what Priya did well.", with **Not now** to leave without a card, and a small **Don't ask me again** link. That stores an opt-out in this browser (in memory if storage is refused), returns Home with a toast, and from then on 3–5 stars go straight back Home with no prompt. 1–2 stars and complaints are unchanged, Entry B and C ignore the opt-out, and Reset demo clears it.
    - Any free text works. The two example phrases are optional shortcuts that only fill the box. **Typed words and tapped examples go through exactly the same real-AI call**: there is no fixed sample card and no separate path for examples.
    - "Build my card" is grey and disabled until there is text, and it submits once.
 4. **Real AI extraction** on the server, then validation, then the save.
@@ -44,6 +44,7 @@ Home is headed "Preference Card" with "Tell us how you like it done." and a smal
    2. **Find someone like {name}** → "Someone like {name}" (Anita and Meena for Priya; Dev and Arjun for Rahul):
       - **With a Preference Card** (Rahul's is seeded): his three saved preference tiles (Low fade, Beard line-up, Quick service) with a small pencil **Edit card** link to the card, then the matches (Dev 2 of 3, Arjun 1 of 3), each with a genuine "N of M preferences match" count, any preference their profile conflicts with ("Doesn't fit: …"), and their next available slot.
       - **Without a card** (Priya, at the start of the demo): "What did you like about your experience with Priya?" → the existing AI extraction → "Review your Preference Card" (the extracted tiles) → **Save Preference Card** → "Preference Card saved" → **Done** → the matches for the new card. No matches show before the save.
+   - **Skip · show all available professionals** (under Find someone like {name}): no card is created; the previous professional's next slot first, then everyone else for the service by rating, with no match counts and the note "Showing everyone available. Save a card anytime to see best matches."
    3. **Book best available** → the selector, with no card needed.
 
 Professional names appear only for the previous professional and in similar-professional matches.

@@ -3,6 +3,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { examplesFor } from "@/data/example-phrases";
 import { INITIAL_PREFERENCE_CARDS, type PreferenceCard } from "@/data/sample";
+import {
+  CARD_PROMPT_OPT_OUT_KEY,
+  clearCardPromptOptOut,
+  isCardPromptOptedOut,
+  optOutOfCardPrompt,
+} from "@/lib/card-prompt-opt-out";
 import { STORAGE_KEY, loadPreferenceCards } from "@/lib/preference-storage";
 
 import { PRIYA_CARD } from "./fixtures";
@@ -249,6 +255,7 @@ describe("Entry A: after a recent booking", () => {
       `Use the example: ${SPA_EXAMPLE}`,
       `Use the example: ${SPA_AVOID_EXAMPLE}`,
       "Build my card",
+      "Don't ask me again",
     ]);
     expect(buildButton()).toBeDisabled();
 
@@ -614,6 +621,7 @@ describe("Entry B: book again (service-oriented)", () => {
     expect(actions).toEqual([
       "Check Rahul's next available slot",
       "Find someone like Rahul",
+      "Skip · show all available professionals",
       "Book best available",
     ]);
     await waitFor(() =>
@@ -1441,5 +1449,126 @@ describe("Your cards", () => {
     );
     await waitFor(() => expect(storedCards()).toHaveLength(0));
     expect(await screen.findByRole("status")).toHaveTextContent(/Spa/);
+  });
+});
+
+describe("Entry A: Don't ask me again", () => {
+  beforeEach(() => {
+    window.localStorage.clear();
+    clearCardPromptOptOut();
+  });
+  afterEach(() => {
+    window.localStorage.clear();
+    clearCardPromptOptOut();
+  });
+
+  it("stores the opt-out, closes the prompt and confirms with a toast", async () => {
+    renderApp("/?view=booking&booking=booking-spa");
+    await toCapture(4);
+    fireEvent.click(screen.getByRole("button", { name: "Don't ask me again" }));
+    await heading(HOME);
+    expect(
+      await screen.findByText(
+        "We won't ask after ratings again. You can still create a card from Your professionals.",
+      ),
+    ).toBeInTheDocument();
+    expect(window.localStorage.getItem(CARD_PROMPT_OPT_OUT_KEY)).toBe("1");
+    expect(storedCards()).toEqual(INITIAL_PREFERENCE_CARDS);
+  });
+
+  it.each([3, 4, 5])("while opted out, %i stars go straight back Home", async (stars) => {
+    optOutOfCardPrompt();
+    const extract = vi.fn(scriptedExtract);
+    renderApp("/?view=booking&booking=booking-spa", extract);
+    await rateAndContinue(stars);
+    await heading(HOME);
+    expect(screen.queryByText(CAPTURE_HEADING)).toBeNull();
+    expect(extract).not.toHaveBeenCalled();
+  });
+
+  it.each([1, 2])("while opted out, %i stars still show the Sorry screen", async (stars) => {
+    optOutOfCardPrompt();
+    renderApp("/?view=booking&booking=booking-spa");
+    await rateAndContinue(stars);
+    await heading("Sorry the visit wasn't right.");
+  });
+
+  it("falls back to memory when the browser refuses storage", async () => {
+    const setItem = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new Error("refused");
+    });
+    try {
+      optOutOfCardPrompt();
+      expect(isCardPromptOptedOut()).toBe(true);
+    } finally {
+      setItem.mockRestore();
+    }
+  });
+
+  it("Reset demo clears the opt-out, so the prompt returns", async () => {
+    optOutOfCardPrompt();
+    renderApp("/");
+    fireEvent.click(await screen.findByRole("button", { name: "Reset demo" }));
+    const dialog = await screen.findByRole("alertdialog");
+    fireEvent.click(within(dialog).getByRole("button", { name: "Reset demo" }));
+    expect(await screen.findByText("The demo was reset.")).toBeInTheDocument();
+    expect(isCardPromptOptedOut()).toBe(false);
+    expect(window.localStorage.getItem(CARD_PROMPT_OPT_OUT_KEY)).toBeNull();
+    renderAgain("/?view=booking&booking=booking-spa");
+    await toCapture(4);
+  });
+
+  it("does not affect Entry B or Entry C card creation", async () => {
+    optOutOfCardPrompt();
+    renderApp("/?view=book-again&booking=booking-spa");
+    fireEvent.click(await screen.findByRole("link", { name: "Find someone like Priya" }));
+    await heading(FIND_SIMILAR_HEADING);
+    renderAgain("/?view=professional&pro=priya");
+    fireEvent.click(await screen.findByRole("link", { name: "Find someone like Priya" }));
+    await heading(CAPTURE_HEADING);
+  });
+});
+
+describe("Entry B: Skip · show all available professionals", () => {
+  beforeEach(() => window.localStorage.clear());
+  afterEach(() => window.localStorage.clear());
+
+  it.each([
+    ["booking-spa", "Swedish massage", "Priya", ["Anita", "Meena"]],
+    ["booking-grooming", "Men's grooming", "Rahul", ["Arjun", "Dev"]],
+  ])(
+    "%s: previous professional's next slot first, then everyone by rating, unranked",
+    async (bookingId, service, name, others) => {
+      const router = renderApp(`/?view=book-again&booking=${bookingId}`);
+      await heading(service);
+      fireEvent.click(
+        screen.getByRole("link", { name: "Skip · show all available professionals" }),
+      );
+      await heading(`Someone like ${name}`);
+      expect(router.state.location.search).toEqual({ view: "available", booking: bookingId });
+      expect(
+        screen.getByText("Showing everyone available. Save a card anytime to see best matches."),
+      ).toBeInTheDocument();
+      const previous = screen.getByRole("region", { name: `Your previous professional: ${name}` });
+      await waitFor(() => expect(previous).toHaveTextContent(/Next available: \S/));
+      const rows = within(
+        screen.getByRole("region", { name: "Available professionals" }),
+      ).getAllByRole("listitem");
+      expect(
+        rows.map((row) => within(row).getByText(new RegExp(`^(${others.join("|")})$`)).textContent),
+      ).toEqual(others);
+      expect(screen.queryByText(/preferences match/)).toBeNull();
+      expect(screen.queryByRole("textbox")).toBeNull();
+      expect(storedCards()).toEqual(INITIAL_PREFERENCE_CARDS);
+    },
+  );
+
+  it("Back returns to the service, where the card flow is unchanged", async () => {
+    renderApp("/?view=available&booking=booking-spa");
+    await heading("Someone like Priya");
+    fireEvent.click(screen.getByRole("link", { name: /^Back/ }));
+    await heading("Swedish massage");
+    fireEvent.click(screen.getByRole("link", { name: "Find someone like Priya" }));
+    await heading(FIND_SIMILAR_HEADING);
   });
 });

@@ -6,6 +6,7 @@ import type { HomeSearch } from "@/lib/app-navigation";
 import { cn } from "@/lib/utils";
 
 import { focusRingClass } from "./styles";
+import { Toaster } from "@/components/ui/sonner";
 
 export const FOOTER_DISCLAIMER = "Concept prototype · Not affiliated with UC";
 
@@ -84,6 +85,7 @@ export function AppShell({ back, children }: { back: BackLink | null; children: 
           {FOOTER_DISCLAIMER}
         </p>
       </footer>
+      <Toaster position="top-center" />
     </div>
   );
 }

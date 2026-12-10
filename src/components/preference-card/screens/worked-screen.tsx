@@ -1,8 +1,10 @@
 import { Link } from "@tanstack/react-router";
 import { useState } from "react";
+import { toast } from "sonner";
 
 import { examplesFor } from "@/data/example-phrases";
 import { searchForView, type BookingId } from "@/lib/app-navigation";
+import { optOutOfCardPrompt } from "@/lib/card-prompt-opt-out";
 import type { CaptureIssue, CaptureNotice } from "@/lib/preference-flow";
 import { cn } from "@/lib/utils";
 
@@ -13,6 +15,9 @@ import { MessageField } from "../message-field";
 import { ScreenHeading } from "../screen-heading";
 import { actionClass } from "../styles";
 import { useRatedBooking } from "../use-rated-booking";
+
+const OPT_OUT_TOAST =
+  "We won't ask after ratings again. You can still create a card from Your professionals.";
 
 /** Entry A's follow-up when the words hold nothing to save (for example "nice"). */
 const NEEDS_MORE_TEXT = "Tell us a little more.";
@@ -81,6 +86,17 @@ export function WorkedScreen({ bookingId }: { bookingId: BookingId | null }) {
       <Link to="/" search={searchForView("home")} className={cn(actionClass.quiet, "w-full")}>
         Not now
       </Link>
+      <button
+        type="button"
+        onClick={() => {
+          optOutOfCardPrompt();
+          go({ view: "home" });
+          toast(OPT_OUT_TOAST);
+        }}
+        className="mx-auto block text-sm text-muted-foreground underline underline-offset-4 hover:text-foreground"
+      >
+        Don't ask me again
+      </button>
     </form>
   );
 }

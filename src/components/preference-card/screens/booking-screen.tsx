@@ -1,6 +1,7 @@
 import { useEffect, useId, useState } from "react";
 
 import type { BookingId } from "@/lib/app-navigation";
+import { isCardPromptOptedOut } from "@/lib/card-prompt-opt-out";
 import type { CaptureIssue } from "@/lib/preference-flow";
 import { SAFETY_RATING_THRESHOLD } from "@/lib/preference-flow";
 import { cn } from "@/lib/utils";
@@ -27,7 +28,8 @@ function BookingPicker() {
 /**
  * Entry A, step 1: rate a synthetic completed booking. A rating of 1–2 goes straight to
  * the Sorry screen (nothing is read or sent); 3–5 goes on to the optional Preference Card
- * invitation, "What did you like about …?".
+ * invitation, "What did you like about …?", unless the customer chose "Don't ask me again",
+ * which returns 3–5 stars to Home.
  */
 export function BookingScreen({ bookingId }: { bookingId: BookingId | null }) {
   const booking = findBooking(bookingId);
@@ -86,6 +88,12 @@ function BookingFeedback({ bookingId }: { bookingId: BookingId }) {
       const problems = submit();
       setIssues(problems);
       if (problems.length === 0) go({ view: "result" });
+      return;
+    }
+    if (isCardPromptOptedOut()) {
+      // "Don't ask me again": no card prompt after a good rating.
+      dispatch({ type: "reset" });
+      go({ view: "home" });
       return;
     }
     go({ view: "worked", bookingId: booking.id });

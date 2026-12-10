@@ -5,6 +5,7 @@ import { useCaptureFlow } from "@/hooks/use-capture-flow";
 import { usePreferenceCards } from "@/hooks/use-preference-cards";
 import { parentScreen, searchForScreen, type Screen } from "@/lib/app-navigation";
 import { reviewReducer, type ReviewAction, type ReviewDraft } from "@/lib/card-draft";
+import { clearCardPromptOptOut } from "@/lib/card-prompt-opt-out";
 import type { ExtractionResult } from "@/lib/extraction-contract";
 
 import { AppContext, NO_JOURNEY, type AppContextValue, type JourneyContext } from "./app-context";
@@ -18,7 +19,7 @@ import { AppointmentScreen, ChooseScreen } from "./screens/choose-screen";
 import { ConfirmScreen } from "./screens/confirm-screen";
 import { DescribeScreen } from "./screens/describe-screen";
 import { HomeScreen } from "./screens/home-screen";
-import { MatchesScreen } from "./screens/matches-screen";
+import { AvailableScreen, MatchesScreen } from "./screens/matches-screen";
 import { ProfessionalScreen, ProfessionalsScreen } from "./screens/professionals-screen";
 import { ResultScreen } from "./screens/result-screen";
 import { SavedScreen } from "./screens/saved-screen";
@@ -40,6 +41,7 @@ const SCREEN_LABELS: Record<Screen["view"], string> = {
   saved: "Saved card",
   card: "Your card",
   matches: "Your options",
+  available: "Your options",
   professionals: "Your professionals",
   professional: "Professional",
 };
@@ -106,6 +108,8 @@ function ScreenContent({ screen }: { screen: Screen }) {
           returnTo={screen.returnTo ?? null}
         />
       );
+    case "available":
+      return <AvailableScreen bookingId={screen.bookingId} />;
     case "matches":
       return (
         <MatchesScreen
@@ -172,6 +176,7 @@ export function PreferenceCardApp({
   const { dispatch: flowDispatch } = flow;
   const resetDemo = useCallback((): boolean => {
     const ok = resetCards();
+    clearCardPromptOptOut();
     // Unfinished journeys and temporary state go too, whatever storage did.
     flowDispatch({ type: "reset" });
     setDraft(null);
